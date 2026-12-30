@@ -187,7 +187,10 @@ export class Person {
         }),
       sp = (r: number) => geo('s' + r, () => new THREE.SphereGeometry(r, 12, 9)),
       L = look
-    this.group.scale.setScalar(L.h || 1)
+    const tall = L.h ?? 1,
+      wide = tall * (L.wide ?? 1),
+      hairColour = L.grey ? 0xb9b4aa : 0x17110f
+    this.group.scale.set(wide, tall, wide)
     const hip = (this.hip = G(this.group, 0, 0.9)),
       tor = (this.tor = G(hip, 0, 0))
     const t = m(
@@ -274,7 +277,7 @@ export class Person {
     if (L.hair) {
       const hair = m(
         geo('hair', () => new THREE.SphereGeometry(0.136, 12, 8, 0, TAU, 0, 1.7)),
-        0x17110f,
+        hairColour,
         hd,
         0,
         0.185,
@@ -285,18 +288,39 @@ export class Person {
       if (L.cap) hair.scale.setScalar(0.92)
     }
     if (L.hair === 2) {
-      m(sp(0.07), 0x17110f, hd, 0, 0.16, -0.15)
-      m(limb(0.04, 0.018, 0.3), 0x17110f, hd, 0, 0.15, -0.17).rotation.x = 0.18
+      m(sp(0.07), hairColour, hd, 0, 0.16, -0.15)
+      m(limb(0.04, 0.018, 0.3), hairColour, hd, 0, 0.15, -0.17).rotation.x = 0.18
     }
     if (L.tash)
       m(
         geo('tash', () => new THREE.BoxGeometry(0.1, 0.022, 0.03)),
-        0x17110f,
+        hairColour,
         hd,
         0,
         0.118,
         0.122,
       )
+    if (L.beard)
+      m(
+        geo('beard', () => new THREE.SphereGeometry(0.1, 12, 8, 0, TAU, 1.88, 1.27)),
+        hairColour,
+        hd,
+        0,
+        0.135,
+        0.036,
+      ).scale.set(1.13, 1.1, 1)
+    if (L.glasses) {
+      const ring = geo('lens', () => new THREE.TorusGeometry(0.03, 0.006, 6, 16))
+      ;[-1, 1].forEach((q) => m(ring, 0x14100e, hd, q * 0.046, 0.18, 0.13))
+      m(
+        geo('bridge', () => new THREE.BoxGeometry(0.03, 0.007, 0.007)),
+        0x14100e,
+        hd,
+        0,
+        0.184,
+        0.134,
+      )
+    }
     if (L.cap) {
       m(
         geo('cap', () => new THREE.SphereGeometry(0.142, 12, 7, 0, TAU, 0, 1.45)),

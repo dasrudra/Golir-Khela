@@ -1,20 +1,22 @@
 /** Points, unlocked rivals and ranks. */
-import { RANKS, rivalsFor } from './roster'
+import { openCount, RANKS, rivalsFor } from './roster'
 import { save, store } from './save'
 import type { MatchResult, Rival, SportId } from './types'
 
-/** Saves a finished match. Returns the points earned and the rival it unlocked, if any. */
-export const recordResult = (sport: SportId, rivalNo: number, result: MatchResult) => {
+/** Saves a finished match. `level` is the difficulty played, from 0 to 1. Returns the points earned and the rival it unlocked, if any. */
+export const recordResult = (sport: SportId, rivalNo: number, level: number, result: MatchResult) => {
   const rivals = rivalsFor(sport)
   let earned = result.bonus
   let unlocked: Rival | null = null
+  const open = openCount(sport)
   save.stats[sport].played++
   if (result.win) {
-    earned += 40 + rivalNo * 25
+    // A harder match is worth more.
+    earned += 20 + Math.round(level * 22) * 10
     save.stats[sport].won++
     save.beat[sport] = Math.max(save.beat[sport], rivalNo + 1)
-    if (save.open[sport] === rivalNo + 1 && rivalNo < rivals.length - 1) {
-      save.open[sport]++
+    if (open === rivalNo + 1 && rivalNo < rivals.length - 1) {
+      save.open[sport] = open + 1
       unlocked = rivals[rivalNo + 1]
     }
   } else if (result.draw) earned += 15

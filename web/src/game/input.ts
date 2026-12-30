@@ -1,6 +1,8 @@
 /** Keyboard, touch and gamepad all end up in this one object. */
+import { ACTION_BUTTONS, MOVES } from './controls'
 import { live } from './live'
-import type { Button } from './types'
+import { save } from './save'
+import type { Button, Move } from './types'
 
 type Flags = Partial<Record<Button, boolean>>
 
@@ -18,23 +20,9 @@ export const input = {
 const keys: Record<string, boolean> = {}
 const pad: Flags = {}
 
-const KEYS: Record<string, Button> = {
-  KeyJ: 'a',
-  KeyK: 'b',
-  KeyL: 'c',
-  Space: 'd',
-  ShiftLeft: 'd',
-  KeyH: 'a',
-  Digit1: 'a',
-  Digit2: 'b',
-  Digit3: 'c',
-}
-const PAD: [index: number, button: Button][] = [
-  [0, 'a'],
-  [2, 'b'],
-  [3, 'c'],
-  [1, 'd'],
-]
+/** What a key does, by your own key settings. */
+const moveOf = (code: string) => MOVES.find((move) => save.keys[move].includes(code))
+const actionOf = (code: string) => ACTION_BUTTONS.find((button) => save.keys[button].includes(code))
 
 export const press = (b: Button) => {
   if (input.held[b]) return
@@ -60,9 +48,9 @@ export const resetInput = () => {
 
 /** Reads the direction from every device. Called before every game step. */
 export const pollInput = () => {
-  const on = (...codes: string[]) => (codes.some((code) => keys[code]) ? 1 : 0)
-  let x = on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft') + input.stick.x
-  let y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown') + input.stick.y
+  const on = (move: Move) => (save.keys[move].some((code) => keys[code]) ? 1 : 0)
+  let x = on('right') - on('left') + input.stick.x
+  let y = on('up') - on('down') + input.stick.y
   try {
     const gamepad = navigator.getGamepads?.().find((p) => p?.connected)
     if (gamepad) {
@@ -71,8 +59,12 @@ export const pollInput = () => {
         x += gx
         y -= gy
       }
-      for (const [index, button] of PAD) {
-        const down = gamepad.buttons[index]?.pressed ?? false
+      const pushed = (index: number) => gamepad.buttons[index]?.pressed ?? false
+      // The D-pad: 12 up, 13 down, 14 left, 15 right.
+      x += Number(pushed(15)) - Number(pushed(14))
+      y += Number(pushed(12)) - Number(pushed(13))
+      for (const button of ACTION_BUTTONS) {
+        const down = pushed(save.pad[button])
         if (down && !pad[button]) press(button)
         if (!down && pad[button]) release(button)
         pad[button] = down
@@ -96,14 +88,16 @@ export const listenToKeys = () => {
     }
     // A focused button (in the pause box, say) must still work with Space.
     const onButton = e.target instanceof HTMLButtonElement
-    if (/^Arrow|Space/.test(e.code) && !onButton) e.preventDefault()
+    if (moveOf(e.code) && !onButton) e.preventDefault()
     if (e.repeat) return
     keys[e.code] = true
-    if (KEYS[e.code]) press(KEYS[e.code])
+    const action = actionOf(e.code)
+    if (action) press(action)
   }
   const up = (e: KeyboardEvent) => {
     keys[e.code] = false
-    if (KEYS[e.code]) release(KEYS[e.code])
+    const action = actionOf(e.code)
+    if (action) release(action)
   }
   const leave = () => {
     resetInput()

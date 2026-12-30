@@ -1,17 +1,18 @@
 /** The whole menu: one clear glass panel over the live street. */
 import { useRef } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
+import { keyFor } from '../game/controls'
 import { rankProgress, totals } from '../game/progress'
-import { currentHero, heroesFor, nameOf, rivalsFor, tagOf } from '../game/roster'
+import { currentHero, heroesFor, levelOf, nameOf, openCount, rivalsFor, tagOf } from '../game/roster'
 import { save } from '../game/save'
 import { num, t } from '../game/text'
 import type { TextKey } from '../game/text'
-import type { MatchOptions, SportId } from '../game/types'
+import type { MatchOptions, Move, SportId } from '../game/types'
 import { ActionArt } from './ActionArt'
-import { KEY_NAMES, MAIN_ACTIONS, toneOf } from './actions'
+import { actionKey, MAIN_ACTIONS, toneOf } from './actions'
 import { Icon } from './Icon'
 import { heroPicture, rivalPicture, SPORT_LOOK } from './look'
-import { Bar, BigButton, Choice, Keycap, PillButton, RoundButton } from './parts'
+import { Bar, BigButton, Choice, Keycap, PillButton, RoundButton, Slider } from './parts'
 
 const SPORT_IDS: SportId[] = ['badminton', 'cricket', 'football']
 
@@ -35,6 +36,9 @@ type Props = {
   onSport: (sport: SportId) => void
   onHero: (step: number) => void
   onRival: (step: number) => void
+  /** Percent, or null to go back to the opponent's own level. */
+  onLevel: (percent: number | null) => void
+  onList: (side: 'you' | 'rival') => void
   onOption: (key: keyof MatchOptions, value: number) => void
   onSound: () => void
   onLanguage: () => void
@@ -44,12 +48,12 @@ type Props = {
 }
 
 export const Home = (props: Props) => {
-  const { sport, rivalNo, touch, onSport, onHero, onRival, onOption, onPlay } = props
+  const { sport, rivalNo, touch, onSport, onHero, onRival, onLevel, onList, onOption, onPlay } = props
   const heroes = heroesFor(sport)
   const hero = currentHero(sport)
   const rivals = rivalsFor(sport)
   const rival = rivals[rivalNo]
-  const locked = rivalNo >= save.open[sport]
+  const locked = rivalNo >= openCount(sport)
   return (
     <main className="screen flex flex-col gap-3" style={{ '--accent': SPORT_LOOK[sport].accent } as CSSProperties}>
       <nav className="flex shrink-0 justify-between gap-2">
@@ -96,6 +100,7 @@ export const Home = (props: Props) => {
             note={tagOf(hero)}
             tall={sport === 'badminton'}
             onTurn={onHero}
+            onList={() => onList('you')}
           >
             <Skill label={t('power')} percent={hero.power * 20} />
             <Skill label={t('speed')} percent={hero.speed * 20} />
@@ -111,8 +116,15 @@ export const Home = (props: Props) => {
             locked={locked}
             tall={sport === 'badminton'}
             onTurn={onRival}
+            onList={() => onList('rival')}
+            showOnShort
           >
-            <Skill label={t('difficulty')} percent={rival.lvl * 100} />
+            <Difficulty
+              percent={Math.round(levelOf(sport, rival) * 100)}
+              changed={save.level[sport][rivalNo] !== undefined}
+              locked={locked}
+              onLevel={onLevel}
+            />
           </PlayerCard>
         </div>
 
@@ -158,16 +170,17 @@ const SportTab = ({ sport, chosen, onPick }: { sport: SportId; chosen: boolean; 
   )
 }
 
+const key = (move: Move) => keyFor(save.keys, move)
 const Controls = ({ sport, touch }: { sport: SportId; touch: boolean }) => (
   <section className="home-controls grid gap-2 short:hidden" aria-label={t('how')}>
     <div className={`grid gap-2 ${touch ? '' : 'grid-cols-[auto_1fr]'}`}>
       {!touch && (
         <div className="inset grid content-center justify-items-center gap-1 px-2.5 py-2">
-          <Keycap>W</Keycap>
+          <Keycap>{key('up')}</Keycap>
           <div className="flex gap-1">
-            <Keycap>A</Keycap>
-            <Keycap>S</Keycap>
-            <Keycap>D</Keycap>
+            <Keycap>{key('left')}</Keycap>
+            <Keycap>{key('down')}</Keycap>
+            <Keycap>{key('right')}</Keycap>
           </div>
           <small className="mt-0.5 text-[15px]">{t('move')}</small>
         </div>
@@ -178,7 +191,7 @@ const Controls = ({ sport, touch }: { sport: SportId; touch: boolean }) => (
             <span className="orb size-12" style={{ '--tone': toneOf(action) } as CSSProperties}>
               <ActionArt action={action} />
             </span>
-            {!touch && <Keycap>{KEY_NAMES[i]}</Keycap>}
+            {!touch && <Keycap>{actionKey(i)}</Keycap>}
             <small className="text-[15px] leading-tight">{t(action)}</small>
           </div>
         ))}
@@ -216,6 +229,50 @@ const Skill = ({ label, percent }: { label: string; percent: number }) => (
   </>
 )
 
+/** Below each percent, the word for it. */
+const LEVEL_WORDS: [below: number, word: TextKey][] = [
+  [40, 'easy'],
+  [65, 'middling'],
+  [85, 'hard'],
+  [101, 'ustad'],
+]
+type DifficultyProps = {
+  percent: number
+  changed: boolean
+  locked: boolean
+  onLevel: (percent: number | null) => void
+}
+const Difficulty = ({ percent, changed, locked, onLevel }: DifficultyProps) => {
+  const word = t(LEVEL_WORDS.find(([below]) => percent < below)![1])
+  return (
+    <div className="col-span-2">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2">
+        <span>{t('difficulty')}</span>
+        <span className="flex items-center gap-1.5 text-gold">
+          {changed && !locked && (
+            <button
+              type="button"
+              onClick={() => onLevel(null)}
+              className="pill cursor-pointer px-2 text-[13px] leading-5.5 text-cream"
+            >
+              {t('ownLevel')}
+            </button>
+          )}
+          <b>{word}</b>
+        </span>
+      </div>
+      <Slider
+        label={t('difficulty')}
+        value={percent}
+        min={10}
+        text={`${word}, ${num(percent)}%`}
+        disabled={locked}
+        onChange={onLevel}
+      />
+    </div>
+  )
+}
+
 type CardProps = {
   title: string
   place: string
@@ -225,10 +282,25 @@ type CardProps = {
   /** The racket is above the head, so keep the top of the picture in view. */
   tall: boolean
   locked?: boolean
+  /** Keep the lines under the name on a phone held sideways. */
+  showOnShort?: boolean
   onTurn: (step: number) => void
+  onList: () => void
   children: ReactNode
 }
-const PlayerCard = ({ title, place, picture, name, note, tall, locked = false, onTurn, children }: CardProps) => {
+const PlayerCard = ({
+  title,
+  place,
+  picture,
+  name,
+  note,
+  tall,
+  locked = false,
+  showOnShort,
+  onTurn,
+  onList,
+  children,
+}: CardProps) => {
   // Swipe left or right on the card, as well as using the arrows.
   const startX = useRef<number | null>(null)
   const swipeEnd = (e: PointerEvent) => {
@@ -241,12 +313,21 @@ const PlayerCard = ({ title, place, picture, name, note, tall, locked = false, o
     <section
       className="flex min-w-0 touch-pan-y flex-col self-stretch leading-snug"
       onPointerDown={(e) => {
-        startX.current = (e.target as Element).closest('button') ? null : e.clientX
+        startX.current = (e.target as Element).closest('button, input') ? null : e.clientX
       }}
       onPointerUp={swipeEnd}
     >
-      <h2 className="mb-1.5 flex justify-between text-[15px] font-medium text-[#e9dfcf]">
-        {title} <span>{place}</span>
+      <h2 className="mb-1.5 flex items-center justify-between gap-1 text-[15px] whitespace-nowrap max-md:text-[13px] leading-tight font-medium text-[#e9dfcf]">
+        {title}
+        <button
+          type="button"
+          aria-label={`${title}: ${t('everyone')}`}
+          onClick={onList}
+          className="pill flex cursor-pointer items-center gap-1.5 px-2.5 leading-6 max-md:px-1.5 short:px-1.5"
+        >
+          <Icon name="people" className="size-4 max-md:hidden short:hidden" />
+          {place}
+        </button>
       </h2>
       <div className="photo relative overflow-hidden rounded-[14px]">
         <img
@@ -261,7 +342,9 @@ const PlayerCard = ({ title, place, picture, name, note, tall, locked = false, o
       </div>
       <b className="mt-2 text-xl leading-tight max-md:text-[17px]">{name}</b>
       <small className="mb-1 min-h-5 text-[15px] leading-tight font-medium text-[#ddd5c6] short:hidden">{note}</small>
-      <div className="grid grid-cols-[auto_1fr] items-center gap-x-2.25 gap-y-0.5 text-[15px] font-medium short:hidden">
+      <div
+        className={`grid grid-cols-[auto_1fr] items-center gap-x-2.25 gap-y-0.5 text-[15px] font-medium ${showOnShort ? '' : 'short:hidden'}`}
+      >
         {children}
       </div>
     </section>

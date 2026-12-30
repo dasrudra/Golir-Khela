@@ -1,4 +1,5 @@
 /** Progress and settings, kept in this browser only. */
+import { DEFAULT_KEYS, DEFAULT_PAD } from './controls'
 import type { Lang, MatchOptions, SportId } from './types'
 
 export type Graphics = 'auto' | 'fast' | 'pretty'
@@ -11,6 +12,11 @@ export const save = {
   sound: true,
   gfx: 'auto' as Graphics,
   hero: 'shuvo',
+  /** Your own keys and gamepad buttons. */
+  keys: structuredClone(DEFAULT_KEYS),
+  pad: { ...DEFAULT_PAD },
+  /** Difficulty you set, by opponent number. */
+  level: { badminton: {}, cricket: {}, football: {} } as PerSport<Record<number, number>>,
   /** Sports whose "how to play" box was already shown. */
   seen: {} as Partial<PerSport<boolean>>,
   /** How many rivals are unlocked, and how many are beaten. */

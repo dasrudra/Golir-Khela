@@ -1,5 +1,5 @@
 /** Small pieces used on more than one screen. */
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { num } from '../game/text'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -62,6 +62,31 @@ export const Bar = ({ percent, className = '' }: { percent: number; className?: 
   <span className={`block h-1.5 overflow-hidden rounded bg-white/15 ${className}`}>
     <span className="block h-full bg-gold" style={{ width: `${percent}%` }} />
   </span>
+)
+
+type SliderProps = {
+  label: string
+  /** 0 to 100. */
+  value: number
+  min: number
+  text: string
+  disabled?: boolean
+  onChange: (value: number) => void
+}
+/** Drag it, tap on it, or use the arrow keys. */
+export const Slider = ({ label, value, min, text, disabled, onChange }: SliderProps) => (
+  <input
+    type="range"
+    className="slider"
+    aria-label={label}
+    aria-valuetext={text}
+    min={min}
+    max={100}
+    value={value}
+    disabled={disabled}
+    style={{ '--at': `${((value - min) / (100 - min)) * 100}%` } as CSSProperties}
+    onChange={(e) => onChange(Number(e.target.value))}
+  />
 )
 
 type ChoiceProps<T> = {

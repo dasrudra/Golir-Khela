@@ -7,20 +7,22 @@ import { live } from '../game/live'
 import { boot, setPaused, showDemo, SPORTS, startMatch } from '../game/loop'
 import { recordResult } from '../game/progress'
 import { onMatchEnd } from '../game/result'
-import { currentHero, heroesFor, rivalsFor } from '../game/roster'
+import { currentHero, heroesFor, levelOf, openCount, rivalsFor } from '../game/roster'
 import { save, store } from '../game/save'
 import { applyMute, sound, startSound } from '../game/sound'
 import { t } from '../game/text'
 import type { MatchConfig, MatchResult, Rival, SportId } from '../game/types'
-import { HowToPlay, PauseMenu, Result, Settings, Toss } from './dialogs'
+import { HowToPlay, PauseMenu, Players, Result, Toss } from './dialogs'
 import { Home } from './Home'
 import { Hud } from './Hud'
 import { heroPicture, rivalPicture } from './look'
+import { Settings } from './Settings'
 
 type Screen = 'home' | 'match'
 type Box =
   | { kind: 'how'; beforeMatch: boolean }
   | { kind: 'toss'; won: boolean; theyBat: boolean }
+  | { kind: 'players'; side: 'you' | 'rival' }
   | { kind: 'pause' }
   | { kind: 'settings'; from: 'menu' | 'pause' }
   | { kind: 'result'; result: MatchResult; earned: number; unlocked: Rival | null }
@@ -30,7 +32,7 @@ const Game = () => {
   const [screen, setScreen] = useState<Screen>('home')
   const [box, setBox] = useState<Box | null>(null)
   const [sport, setSport] = useState<SportId>('badminton')
-  const [rivalNo, setRivalNo] = useState(() => Math.min(save.open.badminton, rivalsFor('badminton').length) - 1)
+  const [rivalNo, setRivalNo] = useState(() => openCount('badminton') - 1)
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
   /** `save` is a plain object, so tell React when something in it has changed. */
   const [, saveChanged] = useReducer((n: number) => n + 1, 0)
@@ -89,7 +91,7 @@ const Game = () => {
     onMatchEnd((result) => {
       // The match is over, so Escape must not open the pause box any more.
       live.pause = () => {}
-      const { earned, unlocked } = recordResult(sport, rivalNo, result)
+      const { earned, unlocked } = recordResult(sport, rivalNo, config.current?.rival.lvl ?? 0, result)
       sound.cheer(result.win ? 1 : 0.4)
       cheer(1)
       hud.hideMeter()
@@ -97,29 +99,42 @@ const Game = () => {
     })
   }, [sport, rivalNo])
 
-  const changeSave = (change: Partial<typeof save>) => {
-    Object.assign(save, change)
-    store()
-    if ('sound' in change) applyMute()
-    if ('gfx' in change) applyQuality()
-    if ('lang' in change && live.playing) hud.buttons(SPORTS[sport].buttons())
-    saveChanged()
-  }
+  const changeSave = useCallback(
+    (change: Partial<typeof save>) => {
+      Object.assign(save, change)
+      store()
+      if ('sound' in change) applyMute()
+      if ('gfx' in change) applyQuality()
+      if ('lang' in change && live.playing) hud.buttons(SPORTS[sport].buttons())
+      saveChanged()
+    },
+    [sport],
+  )
 
   const toggleSound = () => changeSave({ sound: !save.sound })
 
   const openSport = (id: SportId) => {
     if (id === sport) return
     setSport(id)
-    setRivalNo(Math.min(save.open[id], rivalsFor(id).length) - 1)
+    setRivalNo(openCount(id) - 1)
     showDemo(id)
+  }
+  const chooseHero = (i: number) => {
+    changeSave({ hero: heroesFor(sport)[i].id })
+    showDemo(sport)
   }
   const turnHero = (step: number) => {
     const heroes = heroesFor(sport)
-    const next = heroes[(heroes.indexOf(currentHero(sport)) + step + heroes.length) % heroes.length]
-    changeSave({ hero: next.id })
-    showDemo(sport)
+    chooseHero((heroes.indexOf(currentHero(sport)) + step + heroes.length) % heroes.length)
   }
+  const changeLevel = (percent: number | null) => {
+    const levels = { ...save.level[sport] }
+    if (percent === null) delete levels[rivalNo]
+    else levels[rivalNo] = percent / 100
+    changeSave({ level: { ...save.level, [sport]: levels } })
+  }
+  /** The opponent at the difficulty you chose. */
+  const opponent = (no: number) => ({ ...rivals[no], lvl: levelOf(sport, rivals[no]) })
   const goHome = () => {
     clearTimeout(resultTimer.current)
     showDemo(sport)
@@ -139,7 +154,7 @@ const Game = () => {
   const prepare = (no: number) => {
     setRivalNo(no)
     if (sport === 'cricket') setBox({ kind: 'toss', won: Math.random() < 0.5, theyBat: Math.random() < 0.5 })
-    else begin({ ...save.cfg, rival: rivals[no] })
+    else begin({ ...save.cfg, rival: opponent(no) })
   }
   const play = () => {
     if (save.seen[sport]) {
@@ -169,6 +184,8 @@ const Game = () => {
           onSport={openSport}
           onHero={turnHero}
           onRival={(step) => setRivalNo((rivalNo + step + rivals.length) % rivals.length)}
+          onLevel={changeLevel}
+          onList={(side) => setBox({ kind: 'players', side })}
           onOption={(key, value) => changeSave({ cfg: { ...save.cfg, [key]: value } })}
           onSound={toggleSound}
           onLanguage={() => changeSave({ lang: save.lang === 'bn' ? 'en' : 'bn' })}
@@ -194,11 +211,24 @@ const Game = () => {
           onDone={() => (box.beforeMatch ? prepare(rivalNo) : setBox(null))}
         />
       )}
+      {box?.kind === 'players' && (
+        <Players
+          side={box.side}
+          sport={sport}
+          rivalNo={rivalNo}
+          onPick={(i) => {
+            if (box.side === 'you') chooseHero(i)
+            else setRivalNo(i)
+            setBox(null)
+          }}
+          onDone={() => setBox(null)}
+        />
+      )}
       {box?.kind === 'toss' && (
         <Toss
           won={box.won}
           theyBat={box.theyBat}
-          onStart={(batFirst) => begin({ ...save.cfg, rival: rivals[rivalNo], batFirst })}
+          onStart={(batFirst) => begin({ ...save.cfg, rival: opponent(rivalNo), batFirst })}
         />
       )}
       {box?.kind === 'pause' && (
@@ -210,7 +240,11 @@ const Game = () => {
         />
       )}
       {box?.kind === 'settings' && (
-        <Settings onChange={changeSave} onDone={() => setBox(box.from === 'pause' ? { kind: 'pause' } : null)} />
+        <Settings
+          sport={sport}
+          onChange={changeSave}
+          onDone={() => setBox(box.from === 'pause' ? { kind: 'pause' } : null)}
+        />
       )}
       {box?.kind === 'result' && (
         <Result

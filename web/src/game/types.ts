@@ -22,16 +22,24 @@ export type Look = {
   tash?: number
   /** Shirt number. */
   num?: number
+  beard?: number
+  /** Grey hair and beard. */
+  grey?: number
+  glasses?: number
+  /** Width compared with normal (1). */
+  wide?: number
   /** Height compared with normal (1). */
   h?: number
 }
 
+/** Everything a key can do: run in four directions, or press an action button. */
+export type Move = 'up' | 'down' | 'left' | 'right' | Button
+
 export type Named = { bn: string; en: string; tagBn: string; tagEn: string }
 export type Stats = { power: number; speed: number; control: number }
-/** `female` heroes appear only in badminton. */
 export type Hero = Named & Stats & { id: string; female?: boolean; look: Look }
 /** `no` is the place on the ladder, `lvl` the bot skill from 0 to 1. */
-export type Rival = Named & { no: number; lvl: number; look?: Look; kit?: number }
+export type Rival = Named & Partial<Stats> & { no: number; lvl: number; id?: string; look?: Look; kit?: number }
 
 export type MatchOptions = { points: number; overs: number; squad: number; minutes: number; side: number }
 export type MatchConfig = MatchOptions & { rival: Rival; demo?: boolean; batFirst?: boolean }

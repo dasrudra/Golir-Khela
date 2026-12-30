@@ -1,6 +1,7 @@
 /** How each sport and player is pictured in the menus. */
 import { portrait } from '../engine/portraits'
 import type { Kit } from '../engine/portraits'
+import { rivalLook } from '../game/roster'
 import type { Hero, Rival, SportId } from '../game/types'
 
 export const SPORT_LOOK: Record<SportId, { kit: Kit; tint: number; accent: string }> = {
@@ -17,7 +18,8 @@ export const heroPicture = (hero: Hero, sport: SportId) => {
 }
 export const rivalPicture = (rival: Rival, sport: SportId) => {
   const { kit } = SPORT_LOOK[sport]
-  if (rival.look) return portrait({ look: rival.look, kit, tint: RIVAL_TINT })
+  const own = rivalLook(rival)
+  if (own) return portrait({ look: own, kit, tint: RIVAL_TINT })
   // A team has no single face, so show one of its players in the team shirt.
   const shirt = rival.kit ?? 0x4d88c4
   const cap = sport === 'cricket' || rival.no % 4 === 3 ? shirt : 0

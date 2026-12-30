@@ -1,14 +1,15 @@
 /** Everything that can appear in the dialog box. */
 import type { CSSProperties } from 'react'
-import { nameOf } from '../game/roster'
+import { currentHero, heroesFor, nameOf, openCount, rivalsFor } from '../game/roster'
 import { save } from '../game/save'
-import type { Graphics } from '../game/save'
 import { HOW, num, t } from '../game/text'
-import type { Lang, MatchResult, Rival, SportId } from '../game/types'
+import type { MatchResult, Named, Rival, SportId } from '../game/types'
 import { ActionArt } from './ActionArt'
-import { KEY_NAMES, MAIN_ACTIONS, toneOf } from './actions'
+import { actionKey, MAIN_ACTIONS, toneOf } from './actions'
 import { Dialog } from './Dialog'
-import { BigButton, Choice, Keycap } from './parts'
+import { Icon } from './Icon'
+import { heroPicture, rivalPicture } from './look'
+import { BigButton, Keycap } from './parts'
 
 type HowProps = { sport: SportId; touch: boolean; button: string; onDone: () => void }
 export const HowToPlay = ({ sport, touch, button, onDone }: HowProps) => (
@@ -24,7 +25,7 @@ export const HowToPlay = ({ sport, touch, button, onDone }: HowProps) => (
           <span className="orb size-12" style={{ '--tone': toneOf(action) } as CSSProperties}>
             <ActionArt action={action} />
           </span>
-          {!touch && <Keycap>{KEY_NAMES[i]}</Keycap>}
+          {!touch && <Keycap>{actionKey(i)}</Keycap>}
           {t(action)}
         </div>
       ))}
@@ -72,37 +73,53 @@ export const PauseMenu = ({ onResume, onRestart, onSettings, onQuit }: PauseProp
   </Dialog>
 )
 
-type SettingsProps = {
-  onChange: (change: Partial<Pick<typeof save, 'lang' | 'sound' | 'gfx'>>) => void
+type PlayersProps = {
+  side: 'you' | 'rival'
+  sport: SportId
+  rivalNo: number
+  onPick: (i: number) => void
   onDone: () => void
 }
-export const Settings = ({ onChange, onDone }: SettingsProps) => {
-  const languages: { value: Lang; text: string }[] = [
-    { value: 'bn', text: 'বাংলা' },
-    { value: 'en', text: 'English' },
-  ]
-  const graphics: { value: Graphics; text: string }[] = [
-    { value: 'auto', text: t('auto') },
-    { value: 'fast', text: t('fast') },
-    { value: 'pretty', text: t('pretty') },
-  ]
-  const onOff = [
-    { value: true, text: t('on') },
-    { value: false, text: t('off') },
-  ]
-  const fullScreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen()
-    else void document.documentElement.requestFullscreen?.().catch(() => {})
-  }
+/** Everyone on one side at a glance, so nobody has to click through them one by one. */
+export const Players = ({ side, sport, rivalNo, onPick, onDone }: PlayersProps) => {
+  const you = side === 'you'
+  const people = you
+    ? heroesFor(sport).map((hero) => ({
+        who: hero as Named,
+        picture: heroPicture(hero, sport),
+        chosen: hero === currentHero(sport),
+        locked: false,
+      }))
+    : rivalsFor(sport).map((rival) => ({
+        who: rival as Named,
+        picture: rivalPicture(rival, sport),
+        chosen: rival.no === rivalNo,
+        locked: rival.no >= openCount(sport),
+      }))
   return (
-    <Dialog title={t('settings')}>
-      <Choice label={t('lang')} value={save.lang} options={languages} onChange={(lang) => onChange({ lang })} />
-      <Choice label={t('sound')} value={save.sound} options={onOff} onChange={(sound) => onChange({ sound })} />
-      <Choice label={t('gfx')} value={save.gfx} options={graphics} onChange={(gfx) => onChange({ gfx })} />
-      <BigButton quiet onClick={fullScreen}>
-        {t('full')}
-      </BigButton>
-      <BigButton onClick={onDone}>{t('done')}</BigButton>
+    <Dialog title={t(side)} icon="people" wide onClose={onDone}>
+      <div className="grid grid-cols-4 gap-2 max-md:grid-cols-3">
+        {people.map(({ who, picture, chosen, locked }, i) => (
+          <button
+            key={who.en}
+            type="button"
+            aria-pressed={chosen}
+            aria-label={locked ? `${nameOf(who)}: ${t('locked')}` : nameOf(who)}
+            onClick={() => onPick(i)}
+            className="face inset relative flex cursor-pointer flex-col overflow-hidden pb-1.5 text-center text-[15px] leading-tight"
+          >
+            <span className="mb-1.5 block h-24 overflow-hidden">
+              <img
+                src={picture}
+                alt=""
+                className={`size-full object-cover ${sport === 'badminton' ? 'origin-[50%_72%] scale-185 object-[50%_42%]' : 'object-[50%_24%]'} ${locked ? 'brightness-42 grayscale-85' : ''}`}
+              />
+            </span>
+            {locked && <Icon name="lock" className="absolute inset-x-0 top-7 mx-auto size-8" />}
+            <span className="m-auto px-1">{nameOf(who)}</span>
+          </button>
+        ))}
+      </div>
     </Dialog>
   )
 }

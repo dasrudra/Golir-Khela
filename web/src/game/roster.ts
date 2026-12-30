@@ -1,121 +1,8 @@
-/** Every player and team. Add a hero or a rival here and the menus pick it up. */
+/** Teams, opponents and ranks. The players themselves are in players.ts. */
+import { BADMINTON, FIELD } from './players'
 import { save } from './save'
-import type { Hero, Named, Rival, SportId } from './types'
+import type { Named, Rival, SportId } from './types'
 
-export const HEROES: Hero[] = [
-  {
-    id: 'shuvo',
-    bn: 'স্কিল দাশ',
-    en: 'Skill Dash',
-    tagBn: 'সব পারে',
-    tagEn: 'All-rounder',
-    power: 3,
-    speed: 3,
-    control: 3,
-    look: { shirt: 0xe8304f, pants: 0x1d2a44, skin: 0x9a6240, hair: 1 },
-  },
-  {
-    id: 'nadia',
-    female: true,
-    bn: 'বিজলি নাদিয়া',
-    en: 'Bijli Nadia',
-    tagBn: 'বিদ্যুতের মতো দ্রুত',
-    tagEn: 'Lightning quick',
-    power: 2,
-    speed: 5,
-    control: 2,
-    look: { shirt: 0x13a08c, pants: 0x2b2135, skin: 0xa87048, hair: 2 },
-  },
-  {
-    id: 'tanvir',
-    bn: 'জামাল মুচিওয়ালা',
-    en: 'Jamal Muchiwala',
-    tagBn: 'গায়ের জোর বেশি',
-    tagEn: 'Big hitter',
-    power: 5,
-    speed: 2,
-    control: 2,
-    look: { shirt: 0xf0a51e, pants: 0x3a2a20, skin: 0x875233, hair: 1, cap: 0x7b1f33, h: 1.08, tash: 1 },
-  },
-  {
-    id: 'mitu',
-    female: true,
-    bn: 'নখরা মিতু',
-    en: 'Nokhra Mitu',
-    tagBn: 'নিখুঁত হাত',
-    tagEn: 'Perfect touch',
-    power: 2,
-    speed: 2,
-    control: 5,
-    look: { shirt: 0x8a4fd0, pants: 0x20323a, skin: 0xb07a52, hair: 2, muffler: 0xf4e3c0 },
-  },
-  {
-    id: 'sumon',
-    bn: 'কচি সুমন',
-    en: 'Kochi Sumon',
-    tagBn: 'বয়সে ছোট, দৌড়ে বড়',
-    tagEn: 'Small kid, big engine',
-    power: 1,
-    speed: 5,
-    control: 3,
-    look: { shirt: 0x3f8fe0, pants: 0x3a2a20, skin: 0xa87048, hair: 1, h: 0.9 },
-  },
-  {
-    id: 'helal',
-    bn: 'ল্যাংড়া হেলাল',
-    en: 'Lengra Helal',
-    tagBn: 'দৌড়ায় কম, খেলে বেশি',
-    tagEn: 'Runs less, plays more',
-    power: 4,
-    speed: 1,
-    control: 5,
-    look: { shirt: 0x5d8a3a, pants: 0x24303a, skin: 0x7f4d30, hair: 1, muffler: 0xb2323f },
-  },
-  {
-    id: 'gaffar',
-    bn: 'গোলবাজ গফফার',
-    en: 'Golbaj Gaffar',
-    tagBn: 'সুযোগ পেলেই গোল',
-    tagEn: 'Scores from anywhere',
-    power: 4,
-    speed: 3,
-    control: 2,
-    look: { shirt: 0x138a7e, pants: 0x1c1c22, skin: 0x8a5636, hair: 1, tash: 1 },
-  },
-  {
-    id: 'babul',
-    bn: 'ভাবের বাবুল',
-    en: 'Bhaber Babul',
-    tagBn: 'খেলার চেয়ে ভাব বেশি',
-    tagEn: 'More style than substance',
-    power: 3,
-    speed: 2,
-    control: 4,
-    look: { shirt: 0xf4e3c0, pants: 0x7b1f33, skin: 0xb07a52, hair: 1, cap: 0x1a1614 },
-  },
-  {
-    id: 'tareq',
-    bn: 'তেল মারা তারেক',
-    en: 'Tel Mara Tareq',
-    tagBn: 'পিছলে বেরিয়ে যায়',
-    tagEn: 'Slips past everyone',
-    power: 2,
-    speed: 4,
-    control: 3,
-    look: { shirt: 0xd8568f, pants: 0x24303a, skin: 0x9a6240, hair: 1, h: 0.96 },
-  },
-  {
-    id: 'kashem',
-    bn: 'কপাল পোড়া কাশেম',
-    en: 'Kopal Pora Kashem',
-    tagBn: 'বল বারে লাগে, তবু মারে',
-    tagEn: 'Always hits the post',
-    power: 5,
-    speed: 3,
-    control: 1,
-    look: { shirt: 0x6a4a9c, pants: 0x3a2a20, skin: 0x7f4d30, hair: 1, muffler: 0xf0a51e, h: 1.05 },
-  },
-]
 /* team-mates and rival players: names shown in cricket and football */
 const SQUAD: [bn: string, en: string][][] = [
   [
@@ -165,64 +52,7 @@ const ladder = (list: Omit<Rival, 'no' | 'lvl'>[]): Rival[] =>
   list.map((rival, i) => ({ ...rival, no: i, lvl: 0.3 + (i / (list.length - 1)) * 0.68 }))
 
 const RIVALS = {
-  badminton: ladder([
-    {
-      bn: 'চা-খোর লিটন',
-      en: 'Cha-khor Liton',
-      tagBn: 'চায়ের দোকানদার',
-      tagEn: 'Runs the tea stall',
-      look: { shirt: 0x4d88c4, lungi: 0x2f6b57, skin: 0x8a5636, hair: 1 },
-    },
-    {
-      bn: 'সেলফি সোহেল',
-      en: 'Selfie Sohel',
-      tagBn: 'আগে ছবি, পরে খেলা',
-      tagEn: 'Photo first, game later',
-      look: { shirt: 0xf0a51e, pants: 0x24303a, skin: 0xb07a52, hair: 1, cap: 0xe8304f },
-    },
-    {
-      bn: 'ঝগড়াটে পপি',
-      en: 'Jhograte Popy',
-      tagBn: 'নেটের কাছে ভয়ংকর',
-      tagEn: 'Deadly at the net',
-      look: { shirt: 0xd8568f, pants: 0x3c2b4a, skin: 0xa87048, hair: 2 },
-    },
-    {
-      bn: 'গল্পবাজ রিন্টু',
-      en: 'Golpobaj Rintu',
-      tagBn: 'লম্বা র‍্যালির লোক',
-      tagEn: 'Never misses a rally',
-      look: { shirt: 0xc9c2ae, pants: 0x39424f, skin: 0x7f4d30, hair: 1, muffler: 0xb2323f },
-    },
-    {
-      bn: 'নেট ছেঁড়া নাসির',
-      en: 'Net Chera Nasir',
-      tagBn: 'সব শট নেট ঘেঁষে',
-      tagEn: 'Skims every shot',
-      look: { shirt: 0x138a7e, lungi: 0x6a3a5c, skin: 0x8a5636, hair: 1, tash: 1 },
-    },
-    {
-      bn: 'ঘাড় ত্যাড়া গনি',
-      en: 'Ghar Tera Goni',
-      tagBn: 'হার মানে না',
-      tagEn: 'Refuses to lose',
-      look: { shirt: 0x7a55c8, pants: 0x1c1c22, skin: 0x9a6240, hair: 1, muffler: 0xf4e3c0 },
-    },
-    {
-      bn: 'ফাটাফাটি মাসুদ',
-      en: 'Fatafati Masud',
-      tagBn: 'স্ম্যাশের রাজা',
-      tagEn: 'King of the smash',
-      look: { shirt: 0x23262e, pants: 0x4d5a3c, skin: 0x8a5636, hair: 1, cap: 0x23262e, h: 1.06 },
-    },
-    {
-      bn: 'ভিআইপি সালাম',
-      en: 'VIP Salam',
-      tagBn: 'পাড়ার চ্যাম্পিয়ন',
-      tagEn: 'Champion of the para',
-      look: { shirt: 0xf2ead6, pants: 0x1c1c22, skin: 0x7a4a2e, hair: 0, cap: 0xd43a3a, h: 1.04, tash: 1 },
-    },
-  ]),
+  badminton: ladder(BADMINTON),
   team: ladder([
     { bn: 'কোট্টাপাড়া একাদশ', en: 'Kottapara Ekadosh', tagBn: 'নতুন দল', tagEn: 'A brand-new team', kit: 0x4d88c4 },
     { bn: 'সুনামি বয়েজ', en: 'Tsunami Boyez', tagBn: 'ঢেউয়ের মতো আসে', tagEn: 'They come in waves', kit: 0x1fa3b8 },
@@ -285,9 +115,22 @@ const RIVALS = {
   ]),
 }
 export const rivalsFor = (sport: SportId) => (sport === 'badminton' ? RIVALS.badminton : RIVALS.team)
-/** The cricket and football sides are men's teams, so only badminton offers every hero. */
-export const heroesFor = (sport: SportId) => HEROES.filter((h) => sport === 'badminton' || !h.female)
-export const currentHero = (sport: SportId) => heroesFor(sport).find((h) => h.id === save.hero) ?? HEROES[0]
+/** Luppu comes first; the others follow in badminton order. */
+const SHUTTLERS = [...BADMINTON].sort((a, b) => Number(b === FIELD[0]) - Number(a === FIELD[0]))
+export const heroesFor = (sport: SportId) => (sport === 'badminton' ? SHUTTLERS : FIELD)
+export const currentHero = (sport: SportId) => heroesFor(sport).find((h) => h.id === save.hero) ?? FIELD[0]
+
+/** When both sides pick the same person, the opponent wears another colour. */
+export const rivalLook = (rival: Rival) =>
+  rival.look && rival.id === currentHero('badminton').id
+    ? { ...rival.look, shirt: 0xf4e3c0, stripe: 0xe8304f, muffler: 0x24303a }
+    : rival.look
+
+/** The difficulty you chose for this opponent, or the opponent's own level. */
+export const levelOf = (sport: SportId, rival: Rival) => save.level[sport][rival.no] ?? rival.lvl
+/** Beating an opponent opens the next one. This also covers progress from before the list grew. */
+export const openCount = (sport: SportId) =>
+  Math.min(rivalsFor(sport).length, Math.max(save.open[sport], save.beat[sport] + 1))
 export const nameOf = (who: Named) => who[save.lang]
 export const tagOf = (who: Named) => (save.lang === 'bn' ? who.tagBn : who.tagEn)
 

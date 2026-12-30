@@ -1,6 +1,7 @@
 /** What you see during a match: score, messages, meters and the touch controls. */
 import { useRef } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
+import { ACTION_BUTTONS } from '../game/controls'
 import { useHud } from '../game/hud'
 import type { Score } from '../game/hud'
 import { input, press, release } from '../game/input'
@@ -8,7 +9,7 @@ import { save } from '../game/save'
 import { num, t } from '../game/text'
 import type { Button } from '../game/types'
 import { ActionArt } from './ActionArt'
-import { toneOf } from './actions'
+import { actionKey, toneOf } from './actions'
 import { Keycap, RoundButton } from './parts'
 
 type Faces = [you: string, rival: string]
@@ -141,12 +142,6 @@ const Meters = () => {
   )
 }
 
-const BUTTONS: { id: Button; key: string }[] = [
-  { id: 'a', key: 'J' },
-  { id: 'b', key: 'K' },
-  { id: 'c', key: 'L' },
-  { id: 'd', key: 'Space' },
-]
 const ActionButtons = () => {
   const labels = useHud('buttons')
   const down = (id: Button) => (e: PointerEvent<HTMLButtonElement>) => {
@@ -156,7 +151,7 @@ const ActionButtons = () => {
   }
   return (
     <div className="actions absolute" onContextMenu={(e) => e.preventDefault()}>
-      {BUTTONS.map(({ id, key }, i) => (
+      {ACTION_BUTTONS.map((id, i) => (
         <button
           key={id}
           type="button"
@@ -173,7 +168,7 @@ const ActionButtons = () => {
                 <ActionArt action={labels[i]} className="size-[58%]" />
               </span>
               <span className="action-name">
-                {t(labels[i])} <Keycap>{key}</Keycap>
+                {t(labels[i])} <Keycap>{actionKey(i)}</Keycap>
               </span>
             </>
           )}

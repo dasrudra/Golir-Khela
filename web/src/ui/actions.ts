@@ -1,4 +1,6 @@
 /** The picture, colour and short name of every shot and move. */
+import { ACTION_BUTTONS, keyFor } from '../game/controls'
+import { save } from '../game/save'
 import type { TextKey } from '../game/text'
 import type { SportId } from '../game/types'
 
@@ -8,7 +10,8 @@ export const MAIN_ACTIONS: Record<SportId, TextKey[]> = {
   cricket: ['defend', 'ground', 'loft', 'run'],
   football: ['pass', 'shoot', 'lob', 'sprint'],
 }
-export const KEY_NAMES = ['J', 'K', 'L', 'Space']
+/** The name of the key for the action button in this place. */
+export const actionKey = (i: number) => keyFor(save.keys, ACTION_BUTTONS[i])
 
 const GREEN = '#1f9d63'
 const RED = '#e0392f'
