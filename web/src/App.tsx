@@ -1,30 +1,19 @@
-type Sport = {
-  id: string
-  name: string
-  banglaName: string
-  rule: string
-}
+import { lazy, Suspense } from 'react'
+import { t } from './game/text'
 
-const sports: Sport[] = [
-  { id: 'badminton', name: 'Badminton', banglaName: 'ব্যাডমিন্টন', rule: 'One on one in the lane' },
-  { id: 'cricket', name: 'Short pitch cricket', banglaName: 'শর্ট পিচ ক্রিকেট', rule: 'Hit a six and you are out' },
-  { id: 'football', name: 'Short bar football', banglaName: 'শর্ট বার ফুটবল', rule: 'The keeper cannot use hands' },
-]
+// The 3D engine is large, so it loads after the title is already on screen.
+const Game = lazy(() => import('./ui/Game'))
 
-function App() {
-  return (
-    <main>
-      <h1>Golir Khela</h1>
-      <p>Three street sports from Bangladesh.</p>
+const Loading = () => (
+  <div className="fixed inset-0 grid place-content-center gap-2 bg-night p-6 text-center">
+    <h1 className="title text-[clamp(44px,11vw,76px)] leading-snug">{t('title')}</h1>
+    <p className="text-dim">{t('loading')}</p>
+  </div>
+)
 
-      {sports.map((sport) => (
-        <section key={sport.id}>
-          <h2>{sport.name} ({sport.banglaName})</h2>
-          <p>{sport.rule}</p>
-        </section>
-      ))}
-    </main>
-  )
-}
-
+const App = () => (
+  <Suspense fallback={<Loading />}>
+    <Game />
+  </Suspense>
+)
 export default App

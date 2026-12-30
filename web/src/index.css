@@ -1,111 +1,257 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import 'tailwindcss';
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+/* Design tokens: Tailwind turns these into classes such as bg-chili and font-title. */
+@theme {
+  --font-sans: 'Hind Siliguri', system-ui, sans-serif;
+  --font-title: Galada, 'Hind Siliguri', cursive;
+  --color-night: #0b2a2c;
+  --color-deep: #071c1e;
+  --color-teal: #12716c;
+  --color-chili: #e8304f;
+  --color-gold: #f7c948;
+  --color-cream: #fff3dc;
+  --color-dim: #b9d0c9;
+  --color-edge: #ffe6c2;
+  --color-ink: #24150a;
+  --shadow-play: inset 0 1px 0 #ffffff66, 0 4px 0 #a81735, 0 0 34px #e8304f66;
+}
+/* short: a phone held sideways */
+@custom-variant short (@media (max-height: 470px));
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+/* Distances that also clear a phone's notch and home bar. */
+@utility top-safe-* {
+  top: calc(--spacing(--value(number)) + env(safe-area-inset-top, 0px));
+}
+@utility right-safe-* {
+  right: calc(--spacing(--value(number)) + env(safe-area-inset-right, 0px));
+}
+@utility bottom-safe-* {
+  bottom: calc(--spacing(--value(number)) + env(safe-area-inset-bottom, 0px));
+}
 
-  @media (max-width: 1024px) {
+/* Frosted glass: a lit top edge, a warm inner glow, and the street showing through. */
+@utility glass {
+  border: 1px solid #ffe6c23d;
+  border-top-color: #fff1dc80;
+  background: linear-gradient(160deg, #ffe2b31f, #0b1c1f80 42%, #0a1517a6);
+  box-shadow:
+    inset 0 1px 0 #ffffff2e,
+    inset 0 0 42px #ffb75a14,
+    0 18px 46px #0009;
+  backdrop-filter: blur(16px) saturate(1.35);
+  /* Blur is slow on phones, so they get a solid look instead. */
+  @media (pointer: coarse) {
+    background: linear-gradient(160deg, #3b342be6, #10262ae8 42%, #0a1719f0);
+    backdrop-filter: none;
+  }
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    color-scheme: dark;
+    background: var(--color-deep);
+    color: var(--color-cream);
+    font-weight: 600;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .screen {
+    position: fixed;
+    inset: 0;
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding: calc(20px + env(safe-area-inset-top, 0px)) calc(22px + env(safe-area-inset-right, 0px))
+      calc(20px + env(safe-area-inset-bottom, 0px)) calc(22px + env(safe-area-inset-left, 0px));
+    @media (max-width: 767px) {
+      padding-inline: 16px;
+    }
+    @media (max-height: 470px) {
+      padding-block: 10px;
+    }
+  }
+  .veil {
+    background: linear-gradient(180deg, #071c1e99, #071c1e22 32%, #071c1ee6 96%);
+  }
+  .title {
+    font-family: var(--font-title);
+    text-shadow:
+      0 3px 0 #a81735,
+      0 0 34px #ffb04a77;
+  }
+  .title-cold {
+    text-shadow:
+      0 3px 0 #0a3235,
+      0 0 26px #000b;
+  }
+  .sport-card {
+    transition:
+      transform 0.2s,
+      box-shadow 0.2s,
+      border-color 0.2s;
+  }
+  .sport-card:is(:hover, :focus-visible) {
+    transform: translateY(-6px);
+    border-color: var(--accent);
+    box-shadow:
+      inset 0 0 0 1px var(--accent),
+      0 0 44px color-mix(in srgb, var(--accent) 48%, transparent),
+      0 18px 46px #0009;
+  }
+  .dialog {
+    border: 1px solid #ffe6c24d;
+    border-top-color: #fff1dc99;
+    background: linear-gradient(160deg, #4a4032f2, #10282cf5 40%, #0a1719fa);
+    box-shadow:
+      inset 0 1px 0 #ffffff2e,
+      0 0 70px #ffa84a2e,
+      0 24px 60px #000b;
+  }
+  .scoreboard {
+    background: linear-gradient(#22393ce8, #081416ee);
+    box-shadow:
+      inset 0 0 0 1px #ffe6c266,
+      0 6px 22px #000a,
+      0 0 26px #ffa84a24;
+  }
+  /* The green part is the best moment to let the ball go; the red end is a no-ball. */
+  .meter-timing {
+    background: linear-gradient(90deg, #1a5054 0 74%, #37c777 74% 95.5%, var(--color-chili) 95.5%);
+  }
+
+  /* Action buttons: a row with key names on a computer, a thumb cluster on touch screens. */
+  .actions {
+    right: calc(14px + env(safe-area-inset-right, 0px));
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    gap: 10px;
+  }
+  .actions button {
+    min-width: 74px;
+    height: 66px;
+    padding-inline: 10px;
+    border-radius: 16px;
+    background: var(--tone);
+    box-shadow:
+      0 4px 0 #0007,
+      inset 0 0 0 2px #ffffff59;
+    font-size: 15px;
+    line-height: 1.15;
+  }
+  .actions kbd {
+    display: block;
+    margin-top: 3px;
+    font: 700 13px var(--font-sans);
+    opacity: 0.85;
+  }
+  .actions button:active {
+    transform: translateY(3px) scale(0.96);
+  }
+  .actions :nth-child(1) {
+    --tone: #12716c;
+  }
+  .actions :nth-child(2) {
+    --tone: #c9203f;
+  }
+  .actions :nth-child(3) {
+    --tone: #7a45b8;
+  }
+  .actions :nth-child(4) {
+    --tone: #b86a00;
+  }
+  .touch .actions {
+    display: block;
+    width: 202px;
+    height: 202px;
+    @media (max-height: 470px) {
+      transform: scale(0.88);
+      transform-origin: 100% 100%;
+    }
+  }
+  .touch .actions button {
+    position: absolute;
+    width: 80px;
+    min-width: 0;
+    height: 80px;
+    padding: 4px;
+    border-radius: 50%;
+    font-size: 14px;
+  }
+  .touch .actions kbd {
+    display: none;
+  }
+  .touch .actions button:nth-child(1) {
+    top: 70px;
+    left: 0;
+  }
+  .touch .actions button:nth-child(2) {
+    right: 0;
+    bottom: 0;
+    width: 94px;
+    height: 94px;
     font-size: 16px;
   }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+  .touch .actions button:nth-child(3) {
+    top: 4px;
+    right: 6px;
+  }
+  .touch .actions button:nth-child(4) {
+    bottom: -8px;
+    left: 14px;
+    width: 76px;
+    height: 76px;
   }
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+  .stick {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 48%;
+    height: 66%;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .stick::before,
+  .stick i {
+    content: '';
+    position: absolute;
+    top: var(--y, calc(100% - 104px));
+    left: var(--x, calc(92px + env(safe-area-inset-left, 0px)));
+    border-radius: 50%;
+  }
+  .stick::before {
+    width: 128px;
+    height: 128px;
+    margin: -64px;
+    background: #071c1e80;
+    box-shadow: 0 0 0 3px #fff3dc66;
+  }
+  .stick i {
+    width: 58px;
+    height: 58px;
+    margin: -29px;
+    background: var(--color-cream);
+    opacity: 0.9;
+    transform: translate(var(--dx, 0px), var(--dy, 0px));
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
 }
