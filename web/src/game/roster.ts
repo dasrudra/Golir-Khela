@@ -5,8 +5,8 @@ import type { Hero, Named, Rival, SportId } from './types'
 export const HEROES: Hero[] = [
   {
     id: 'shuvo',
-    bn: 'স্কিল দাস',
-    en: 'Skill Das',
+    bn: 'স্কিল দাশ',
+    en: 'Skill Dash',
     tagBn: 'সব পারে',
     tagEn: 'All-rounder',
     power: 3,

@@ -1,6 +1,6 @@
 /** The game loop: runs the chosen sport 60 times a second and draws it once a frame. */
 import { drawBetween, rememberPlaces } from '../engine/smooth'
-import { cutCamera, drawFrame, initStage, look, lowerSharpness, setZoom, stage } from '../engine/stage'
+import { cutCamera, drawFrame, initStage, look, lowerQuality, setZoom, stage } from '../engine/stage'
 import { badminton } from '../sports/badminton'
 import { cricket } from '../sports/cricket'
 import { football } from '../sports/football'
@@ -76,17 +76,18 @@ export const draw = (dt: number, part = 1) => {
   }
   drawBetween(part, () => drawFrame(paused ? 0 : dt))
 }
-/** On the Auto setting: below about 48 pictures a second for two seconds, lower the sharpness one step. */
+/** On the Auto setting: below about 48 pictures a second for two seconds, go one quality level down. */
 const watchSpeed = (dt: number) => {
   if (save.gfx !== 'auto' || !live.playing || paused || dt >= 0.1) return
   slowFor = clamp(slowFor + (dt > 1 / 48 ? dt : -dt), 0, 2)
   if (slowFor < 2) return
   slowFor = 0
-  lowerSharpness()
+  lowerQuality()
 }
 const frame = (now: number) => {
   request = requestAnimationFrame(frame)
-  const dt = Math.min(0.1, (now - last) / 1000)
+  // The first picture can carry a time from before the loop began, so never let time run backwards.
+  const dt = clamp((now - last) / 1000, 0, 0.1)
   last = now
   if (!paused) {
     owed += dt

@@ -72,6 +72,9 @@ export const Home = (props: Props) => {
       <div className="glass home-panel m-auto w-full max-w-262 rounded-[22px]">
         <div className="home-title flex flex-col gap-1">
           <h1 className="title text-[clamp(46px,6.2vw,74px)] leading-[1.2] short:text-4xl">{t('title')}</h1>
+          <p className="text-[26px] leading-none font-bold text-gold max-md:text-[22px] short:text-lg">
+            {t('subtitle')}
+          </p>
           <p className="text-[19px] text-[#ffc9a3] max-md:text-[17px] short:hidden">{t('tagline')}</p>
         </div>
 

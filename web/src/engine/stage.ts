@@ -2,7 +2,6 @@
 import * as THREE from 'three'
 import { save } from '../game/save'
 import { clamp, ease } from '../game/maths'
-import { renderWithGlow } from './effects'
 import type { Street } from './street'
 
 type Triple = [x: number, y: number, z: number]
@@ -10,15 +9,20 @@ type Triple = [x: number, y: number, z: number]
 export const stage = {
   renderer: null as unknown as THREE.WebGLRenderer,
   camera: new THREE.PerspectiveCamera(50, 1, 0.4, 260),
-  /** Fewer people and no glow pass: phones and the Fast setting. */
+  /** Fewer people and smaller shadows: phones and the Fast setting. */
   low: false,
-  /** 0 is full sharpness. The Auto setting raises it, step by step, when the game runs slowly. */
+  /** 0 is best. The Auto setting raises it, step by step, when the game runs slowly. */
   level: 0,
   street: null as Street | null,
   time: 0,
 }
-/** Picture size at each level. Shadows and lights stay, because they matter more than the last bit of sharpness. */
-const SHARPNESS = [1, 0.82, 0.68, 0.55]
+/** Picture size and shadow detail at each level. The picture never drops far, because a soft picture looks faded. */
+const LEVELS = [
+  { size: 1, shadow: 2048 },
+  { size: 1, shadow: 1024 },
+  { size: 0.9, shadow: 1024 },
+  { size: 0.8, shadow: 1024 },
+]
 const streets: Street[] = []
 const eye = new THREE.Vector3()
 const aim = new THREE.Vector3()
@@ -36,10 +40,9 @@ export const raw = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSR
 const plain = () => save.gfx === 'fast' || (save.gfx === 'auto' && matchMedia('(pointer: coarse)').matches)
 
 export const initStage = (canvas: HTMLCanvasElement) => {
-  // The glow pass smooths edges itself, so the browser need not do it a second time.
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: plain(), powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMappingExposure = 1.22
   renderer.shadowMap.type = THREE.PCFShadowMap
   stage.renderer = renderer
   applyQuality()
@@ -51,10 +54,18 @@ export const applyQuality = () => {
   stage.low = plain()
   if (save.gfx !== 'auto') stage.level = 0
   renderer.shadowMap.enabled = !fast
-  const sharp = Math.min(devicePixelRatio || 1, fast ? 1 : stage.low ? 1.4 : 1.75)
-  renderer.setPixelRatio(sharp * SHARPNESS[stage.level])
+  const { size, shadow } = LEVELS[stage.level]
+  const sharp = Math.min(devicePixelRatio || 1, fast ? 1 : 1.75)
+  renderer.setPixelRatio(sharp * size)
   for (const street of streets)
     street.scene.traverse((o) => {
+      if (o instanceof THREE.SpotLight && o.castShadow) {
+        // The old shadow picture is thrown away, and a new one is made at the new size.
+        const detail = stage.low ? 1024 : shadow
+        o.shadow.mapSize.set(detail, detail)
+        o.shadow.map?.dispose()
+        o.shadow.map = null
+      }
       if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) m.needsUpdate = true
     })
   resize()
@@ -74,9 +85,9 @@ export const showStreet = (street: Street) => {
 export const cutCamera = () => {
   jump = true
 }
-/** Makes the picture a little smaller. Returns false when it cannot get any smaller. */
-export const lowerSharpness = () => {
-  if (stage.level >= SHARPNESS.length - 1) return false
+/** Goes one level down. Returns false when there is none left. */
+export const lowerQuality = () => {
+  if (stage.level >= LEVELS.length - 1) return false
   stage.level++
   applyQuality()
   return true
@@ -113,6 +124,5 @@ export const drawFrame = (dt: number) => {
   if (!street) return
   stage.time += dt
   street.tick(dt, stage.time)
-  if (stage.low) renderer.render(street.scene, camera)
-  else renderWithGlow(renderer, street.scene, camera, stage.time)
+  renderer.render(street.scene, camera)
 }

@@ -1,4 +1,4 @@
-# Khela Hobe (খেলা হবে)
+# Khela Hobe: Golir World Cup (খেলা হবে: গলির বিশ্বকাপ)
 
 A 3D browser game about the street sports of Bangladesh, set in a neighbourhood lane on a foggy winter night. Playable on a computer or a phone, in Bangla and English.
 

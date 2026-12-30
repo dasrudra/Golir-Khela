@@ -4,6 +4,7 @@ import type { SportId } from './types'
 
 const TXT = {
   title: ['খেলা হবে', 'Khela Hobe'],
+  subtitle: ['গলির বিশ্বকাপ', 'Golir World Cup'],
   tagline: ['শীতের রাত, পাড়ার মাঠ, তিনটা খেলা।', 'A winter night, one para, three games.'],
   badminton: ['ব্যাডমিন্টন', 'Badminton'],
   cricket: ['শর্ট পিচ ক্রিকেট', 'Short pitch cricket'],

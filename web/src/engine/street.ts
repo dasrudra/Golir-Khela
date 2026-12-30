@@ -268,7 +268,7 @@ export const buildStreet = (o: StreetOptions): Street => {
   pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
   pg.setAttribute('color', new THREE.Float32BufferAttribute(pc, 3))
   const fairy = new THREE.PointsMaterial({
-    size: 0.4,
+    size: 0.68,
     toneMapped: false,
     fog: false,
     map: glowTex(),
@@ -304,8 +304,8 @@ export const buildStreet = (o: StreetOptions): Street => {
       .box(0x6d5236, 1.04, 0.05, 0.09, 0, h - 0.53, 0.09)
       .reset()
     eb.at(x, z, ry)
-    eb.box(0xff9c2e, 0.9, 0.58, 0.05, 0, h - 0.2, 0.14)
-    for (let q = 0; q < 6; q++) eb.ball(0xffcf7a, 0.07, ((q % 3) - 1) * 0.28, h - 0.05 - ((q / 3) | 0) * 0.3, 0.2)
+    eb.box(0xffb45a, 0.9, 0.58, 0.05, 0, h - 0.2, 0.14)
+    for (let q = 0; q < 6; q++) eb.ball(0xfff2d0, 0.07, ((q % 3) - 1) * 0.28, h - 0.05 - ((q / 3) | 0) * 0.3, 0.2)
     eb.reset()
     const cg = new THREE.CylinderGeometry(0.35, h * 0.5, h, 24, 1, true)
     cg.translate(0, -h / 2, 0)
@@ -315,7 +315,7 @@ export const buildStreet = (o: StreetOptions): Street => {
         map: beamTex(),
         color: raw(0xff9d3c),
         transparent: true,
-        opacity: 0.07,
+        opacity: 0.045,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -326,8 +326,9 @@ export const buildStreet = (o: StreetOptions): Street => {
     cone.rotation.set(0, ry, 0, 'YXZ')
     cone.rotation.x = -0.42
     s.add(cone)
-    s.add(glow(0xff9a35, o.glow * 0.95, x * 0.97, h - 0.2, z * 0.97, 0.75))
-    s.add(glow(0xff8a2a, o.glow * 3, x, h - 0.3, z, 0.07))
+    s.add(glow(0xff9a35, o.glow * 0.62, x * 0.97, h - 0.2, z * 0.97, 0.7))
+    // A small, almost white centre makes the bulbs look hot.
+    s.add(glow(0xfff0cc, o.glow * 0.3, x * 0.95, h - 0.2, z * 0.95, 0.9))
   })
   /* tangled wires */
   const lp: number[] = []
@@ -457,14 +458,14 @@ export const buildStreet = (o: StreetOptions): Street => {
   s.add(st)
   /* slow fog banks */
   const fogBanks: { sprite: THREE.Sprite; angle: number; radius: number }[] = []
-  for (let i = 0; i < (stage.low ? 7 : 14); i++) {
+  for (let i = 0; i < (stage.low ? 4 : 7); i++) {
     const a = i * 2.4,
       r = R * rnd(0.55, 1.25),
       m = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowTex(),
           color: raw(0xa9a7a6),
-          opacity: 0.04,
+          opacity: 0.03,
           transparent: true,
           depthWrite: false,
         }),

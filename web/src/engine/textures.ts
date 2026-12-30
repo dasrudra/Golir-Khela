@@ -17,7 +17,8 @@ export const canvasTex = (w: number, h: number, draw: Draw) => {
   draw(context(c), w, h)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 4
+  // Keeps signs and court lines sharp when seen at an angle.
+  t.anisotropy = 8
   return t
 }
 
