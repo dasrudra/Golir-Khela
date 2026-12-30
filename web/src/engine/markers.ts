@@ -7,9 +7,10 @@ type Ring = THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
 /** A flat ring on the ground, hidden until needed. */
 export const ring = (scene: THREE.Scene, c: number, r = 0.45, w = 0.07): Ring => {
   const m = new THREE.Mesh(
-    new THREE.RingGeometry(r - w, r, 36),
+    new THREE.RingGeometry(r - w, r, 48),
     new THREE.MeshBasicMaterial({
-      color: new THREE.Color(c),
+      // Brighter than white paint, so it still stands out under the lamps.
+      color: new THREE.Color(c).multiplyScalar(1.7),
       toneMapped: false,
       fog: false,
       transparent: true,

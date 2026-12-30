@@ -36,9 +36,11 @@ Then open the address shown in the terminal, usually http://localhost:5173.
 
 | | Computer | Phone |
 |---|---|---|
-| Move or aim | WASD or arrow keys | Left thumb |
+| Run, and aim while you hit | WASD or arrow keys | Left thumb |
 | Actions | J, K, L and Space | Coloured buttons |
 | Pause | Esc | Pause button |
+
+In badminton, run to the blue ring and hit when it turns green. The closer you are and the better your balance, the cleaner the shot. In cricket, move in line with the ball before you hit. When you field, you run the player with the gold ring.
 
 ## How the code is organised
 

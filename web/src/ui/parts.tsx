@@ -29,14 +29,32 @@ export const BigButton = ({ children, quiet = false, disabled, autoFocus, onClic
     disabled={disabled}
     autoFocus={autoFocus}
     onClick={onClick}
-    className={`min-h-14.5 shrink-0 cursor-pointer rounded-2xl px-5 text-[21px] leading-tight font-bold active:translate-y-0.5 disabled:cursor-default disabled:brightness-60 disabled:grayscale-80 short:min-h-11 ${
+    className={`min-h-14.5 shrink-0 cursor-pointer rounded-xl px-5 text-[22px] leading-tight font-bold active:translate-y-0.5 disabled:cursor-default disabled:brightness-60 disabled:grayscale-80 short:min-h-11 ${
       quiet
         ? 'bg-white/9 ring-1 ring-edge/25 ring-inset hover:bg-white/15'
-        : 'bg-linear-to-b from-[#f2455f] to-[#d3213f] shadow-play'
+        : 'bg-[#e23a2e] shadow-play hover:brightness-110'
     }`}
   >
     {children}
   </button>
+)
+
+/** A small glass button with a word on it. On narrow screens only the icon stays. */
+type PillProps = { icon?: IconName; children: string; onClick: () => void }
+export const PillButton = ({ icon, children, onClick }: PillProps) => (
+  <button
+    type="button"
+    aria-label={children}
+    onClick={onClick}
+    className="pill flex h-10.5 min-w-10.5 cursor-pointer items-center justify-center gap-2 px-3 text-base"
+  >
+    {icon && <Icon name={icon} className="size-5" />}
+    <span className={icon ? 'max-md:hidden' : ''}>{children}</span>
+  </button>
+)
+
+export const Keycap = ({ children }: { children: string }) => (
+  <kbd className="keycap min-w-7 rounded-md px-1.5 text-center font-sans text-sm leading-6.5 font-bold">{children}</kbd>
 )
 
 /** A progress or skill bar; percent runs from 0 to 100. */
@@ -46,18 +64,31 @@ export const Bar = ({ percent, className = '' }: { percent: number; className?: 
   </span>
 )
 
-type ChoiceProps<T> = { label: string; value: T; options: { value: T; text?: string }[]; onChange: (value: T) => void }
-export const Choice = <T extends string | number | boolean>({ label, value, options, onChange }: ChoiceProps<T>) => (
-  <div role="group" aria-label={label}>
-    <h3 className="mt-3 mb-2 text-[15px] text-dim short:my-1">{label}</h3>
-    <div className="flex flex-wrap gap-1.75">
+type ChoiceProps<T> = {
+  label: string
+  value: T
+  options: { value: T; text?: string }[]
+  /** Put the label beside the buttons and not above them. */
+  inline?: boolean
+  onChange: (value: T) => void
+}
+export const Choice = <T extends string | number | boolean>({
+  label,
+  value,
+  options,
+  inline,
+  onChange,
+}: ChoiceProps<T>) => (
+  <div role="group" aria-label={label} className={inline ? 'flex flex-1 items-center gap-3 max-md:basis-full' : ''}>
+    <h3 className={inline ? 'text-base whitespace-nowrap' : 'mt-3 mb-2 text-base text-dim short:my-1'}>{label}</h3>
+    <div className="flex flex-1 gap-1.75">
       {options.map((option) => (
         <button
           key={String(option.value)}
           type="button"
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
-          className="h-11.5 flex-[1_1_52px] cursor-pointer rounded-[13px] bg-white/8 px-2 text-[17px] ring-1 ring-edge/18 ring-inset hover:bg-white/15 aria-pressed:bg-gold aria-pressed:text-ink aria-pressed:shadow-[0_0_22px_#f7c94855]"
+          className="h-10.5 flex-[1_1_44px] cursor-pointer rounded-[13px] bg-[#11151c8c] px-2 text-[17px] ring-1 ring-edge/18 ring-inset hover:bg-white/15 aria-pressed:bg-gold aria-pressed:text-ink aria-pressed:shadow-[0_0_22px_#f7c94855]"
         >
           {option.text ?? num(String(option.value))}
         </button>

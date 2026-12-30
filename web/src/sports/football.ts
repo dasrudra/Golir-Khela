@@ -15,7 +15,7 @@ import type { Look, MatchConfig, Sport } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, showStreet, stage } from '../engine/stage'
+import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
 import { buildStreet, rowsOfPeople } from '../engine/street'
 import { canvasTex } from '../engine/textures'
 
@@ -115,14 +115,20 @@ const build = () => {
   const street = buildStreet({
     shape: { kind: 'lane', halfX: HX + 1, halfZ: HZ + 1.5 },
     gap: 3.2,
-    fog: 0.017,
+    fog: 0.013,
     poleH: 6.4,
     glow: 5.5,
-    bulb: 1.6,
-    reach: 32,
-    key: 1.35,
+    bulb: 0.7,
+    reach: 38,
+    lamps: [
+      { x: -HX - 1, z: -9, tx: 1, tz: -4 },
+      { x: HX + 1, z: -9, tx: -1, tz: -4 },
+      { x: -HX - 1, z: 9, tx: 2, tz: 5 },
+      { x: HX + 1, z: 9, tx: -2, tz: 5 },
+    ],
+    lamp: 8,
     fill: 0.85,
-    dirt: '#6f5b43',
+    dirt: '#5b4c3a',
     poles: [
       [-HX - 1.2, -9],
       [HX + 1.2, -9],
@@ -505,6 +511,7 @@ const shoot = (p: Footballer, pw: number, ax?: number) => {
   free(p, (ux / l) * sp, (ty - 0.16 + (G * T * T) / 2) / T, (uz / l) * sp, 0.5 + pw / 2)
   g.receiver = null
   if (p.team === 0) g.shots++
+  if (hum() && pw > 0.7) shake(0.05)
   cheer(0.35)
 }
 const goTo = (p: Footballer, x: number, z: number, sp: number, dt: number, noTurn = false) => {
@@ -632,7 +639,8 @@ const human = (p: Footballer, dt: number) => {
     sp = I.held.d && g.stamina > 0.04 && m > 0.2
   g.stamina = clamp(g.stamina + dt * (sp ? -0.24 : 0.15), 0, 1)
   const v = p.speed * (has ? 0.9 : 1) * (sp ? 1.32 : 1),
-    a = ease(dt, 10)
+    // Sharp without the ball, a wider turn with it or at full sprint.
+    a = ease(dt, has ? (sp ? 5.5 : 7.5) : sp ? 7 : 10)
   p.vx = lerp(p.vx, I.x * v, a)
   p.vz = lerp(p.vz, -I.y * v, a)
   p.x += p.vx * dt
@@ -1073,8 +1081,8 @@ const camera = (dt: number) => {
   }
   setZoom(44, 40)
   look(
-    [b.x * 0.55, tall ? 13.5 : 10.4, clamp(b.z, -13, 13) + (tall ? 11.5 : 11.8)],
-    [b.x * 0.72, 0, clamp(b.z, -14, 13) - (tall ? 0.6 : 1.8)],
+    [b.x * 0.6, tall ? 12 : 7.6, clamp(b.z, -13, 13) + (tall ? 10.8 : 10.6)],
+    [b.x * 0.75, 0.3, clamp(b.z, -14, 13) - (tall ? 0.6 : 2.4)],
     dt,
     3.6,
   )

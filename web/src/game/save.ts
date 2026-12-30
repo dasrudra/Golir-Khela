@@ -10,8 +10,6 @@ export const save = {
   lang: 'bn' as Lang,
   sound: true,
   gfx: 'auto' as Graphics,
-  /** Walk to the shuttle automatically in badminton. */
-  assist: true,
   hero: 'shuvo',
   /** Sports whose "how to play" box was already shown. */
   seen: {} as Partial<PerSport<boolean>>,

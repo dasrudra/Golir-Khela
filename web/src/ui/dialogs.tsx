@@ -1,19 +1,14 @@
 /** Everything that can appear in the dialog box. */
+import type { CSSProperties } from 'react'
 import { nameOf } from '../game/roster'
 import { save } from '../game/save'
 import type { Graphics } from '../game/save'
 import { HOW, num, t } from '../game/text'
-import type { TextKey } from '../game/text'
 import type { Lang, MatchResult, Rival, SportId } from '../game/types'
+import { ActionArt } from './ActionArt'
+import { KEY_NAMES, MAIN_ACTIONS, toneOf } from './actions'
 import { Dialog } from './Dialog'
-import { BigButton, Choice } from './parts'
-
-const KEY_NAMES = ['J', 'K', 'L', 'Space']
-const ACTIONS: Record<SportId, TextKey[]> = {
-  badminton: ['clear', 'smash', 'drop', 'dive'],
-  cricket: ['defend', 'ground', 'loft', 'run'],
-  football: ['pass', 'shoot', 'lob', 'sprint'],
-}
+import { BigButton, Choice, Keycap } from './parts'
 
 type HowProps = { sport: SportId; touch: boolean; button: string; onDone: () => void }
 export const HowToPlay = ({ sport, touch, button, onDone }: HowProps) => (
@@ -23,26 +18,22 @@ export const HowToPlay = ({ sport, touch, button, onDone }: HowProps) => (
         <li key={en}>{save.lang === 'bn' ? bn : en}</li>
       ))}
     </ol>
-    {!touch && (
-      <div className="flex flex-wrap gap-x-3.5 gap-y-2 text-sm">
-        <KeyHint name="WASD" action={t('move')} />
-        {ACTIONS[sport].map((action, i) => (
-          <KeyHint key={action} name={KEY_NAMES[i]} action={t(action)} />
-        ))}
-      </div>
-    )}
+    <div className="grid grid-cols-4 gap-2 text-center text-[15px]">
+      {MAIN_ACTIONS[sport].map((action, i) => (
+        <div key={action} className="grid justify-items-center gap-1">
+          <span className="orb size-12" style={{ '--tone': toneOf(action) } as CSSProperties}>
+            <ActionArt action={action} />
+          </span>
+          {!touch && <Keycap>{KEY_NAMES[i]}</Keycap>}
+          {t(action)}
+        </div>
+      ))}
+    </div>
     <BigButton autoFocus onClick={onDone}>
       {button}
     </BigButton>
   </Dialog>
 )
-const KeyHint = ({ name, action }: { name: string; action: string }) => (
-  <span>
-    <kbd className="me-1.25 rounded-md bg-cream px-2 py-0.5 font-sans font-bold text-ink">{name}</kbd>
-    {action}
-  </span>
-)
-
 type TossProps = { won: boolean; theyBat: boolean; onStart: (batFirst: boolean) => void }
 export const Toss = ({ won, theyBat, onStart }: TossProps) =>
   won ? (
@@ -82,7 +73,7 @@ export const PauseMenu = ({ onResume, onRestart, onSettings, onQuit }: PauseProp
 )
 
 type SettingsProps = {
-  onChange: (change: Partial<Pick<typeof save, 'lang' | 'sound' | 'gfx' | 'assist'>>) => void
+  onChange: (change: Partial<Pick<typeof save, 'lang' | 'sound' | 'gfx'>>) => void
   onDone: () => void
 }
 export const Settings = ({ onChange, onDone }: SettingsProps) => {
@@ -108,7 +99,6 @@ export const Settings = ({ onChange, onDone }: SettingsProps) => {
       <Choice label={t('lang')} value={save.lang} options={languages} onChange={(lang) => onChange({ lang })} />
       <Choice label={t('sound')} value={save.sound} options={onOff} onChange={(sound) => onChange({ sound })} />
       <Choice label={t('gfx')} value={save.gfx} options={graphics} onChange={(gfx) => onChange({ gfx })} />
-      <Choice label={t('assist')} value={save.assist} options={onOff} onChange={(assist) => onChange({ assist })} />
       <BigButton quiet onClick={fullScreen}>
         {t('full')}
       </BigButton>

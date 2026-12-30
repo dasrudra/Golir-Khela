@@ -75,6 +75,8 @@ const REST = {
   hd: 0,
   it: 0,
 }
+/** The part of a swing spent taking the arm back. */
+const BACKSWING = 0.3
 const JOINTS = Object.keys(REST) as (keyof typeof REST)[]
 
 export class Person {
@@ -89,7 +91,8 @@ export class Person {
   want: number | undefined
   phase = rnd(TAU)
   stance: Stance = 'idle'
-  act: { n: Action; t: number; dur: number } | null = null
+  /** `wait` holds the movement at the end of the backswing until hitNow(). */
+  act: { n: Action; t: number; dur: number; wait?: boolean } | null = null
   private angles: typeof REST | null = null
   private hip
   private tor
@@ -317,15 +320,17 @@ export class Person {
         return o
       }
     if (kind === 'racket') {
-      add(new THREE.CylinderGeometry(0.013, 0.017, 0.2, 6), 0x1a1614, 0, -0.1, 0)
-      add(new THREE.CylinderGeometry(0.006, 0.006, 0.26, 5), 0xd8dde0, 0, -0.32, 0)
-      add(new THREE.TorusGeometry(0.12, 0.011, 6, 22), color, 0, -0.56, 0).scale.y = 1.2
+      // A little bigger than a real racket, so it reads well from behind.
+      g.scale.setScalar(1.3)
+      add(new THREE.CylinderGeometry(0.014, 0.019, 0.2, 6), 0x1a1614, 0, -0.1, 0)
+      add(new THREE.CylinderGeometry(0.008, 0.008, 0.26, 5), 0xd8dde0, 0, -0.32, 0)
+      add(new THREE.TorusGeometry(0.13, 0.014, 6, 24), color, 0, -0.57, 0).scale.y = 1.2
       const n = new THREE.Mesh(
         new THREE.CircleGeometry(0.115, 20),
         new THREE.MeshBasicMaterial({
           color: 0xffffff,
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.3,
           side: THREE.DoubleSide,
           depthWrite: false,
         }),
@@ -348,6 +353,14 @@ export class Person {
     this.act = { n, t: 0, dur }
     return this
   }
+  /** Takes the arm back and keeps it there. */
+  windUp(n: Action, dur: number) {
+    this.act = { n, t: 0, dur, wait: true }
+  }
+  /** Swings through, starting from the moment of contact. */
+  hitNow(n: Action, dur: number) {
+    this.act = { n, t: dur * BACKSWING, dur }
+  }
   /** Turns towards a point on the ground. */
   face(x: number, z: number) {
     this.want = Math.atan2(x - this.x, z - this.z)
@@ -358,14 +371,18 @@ export class Person {
   update(dt: number) {
     const sp = Math.hypot(this.vx, this.vz)
     this.phase += sp * dt * 2.7 + dt * 1.6 * (sp < 0.3 ? 1 : 0)
-    if (this.act && (this.act.t += dt) > this.act.dur) this.act = null
+    if (this.act) {
+      this.act.t += dt
+      if (this.act.wait) this.act.t = Math.min(this.act.t, this.act.dur * BACKSWING)
+      if (this.act.t > this.act.dur) this.act = null
+    }
     if (this.want !== undefined) {
       let d = (this.want - this.yaw) % TAU
       if (d > Math.PI) d -= TAU
       if (d < -Math.PI) d += TAU
       this.yaw += d * ease(dt, 13)
     }
-    this.pose(ease(dt, this.act ? 26 : 15), sp)
+    this.pose(ease(dt, this.act ? 32 : 15), sp)
     this.group.position.set(this.x, this.y, this.z)
     this.group.rotation.y = this.yaw
   }
@@ -389,11 +406,16 @@ export class Person {
       t.tw = s * 0.12
     } else t.lean += Math.sin(this.phase) * 0.012
     if (f === 'ready') {
-      t.rs = -0.85
-      t.re = -1
-      t.rsz = -0.35
-      t.ls = -0.5
-      t.le = -0.9
+      // Racket up beside the head, other arm out for balance.
+      t.rs = -0.95
+      t.re = -1.75
+      t.rsz = -0.42
+      t.ls = -0.75
+      t.lsz = 0.45
+      t.le = -0.85
+      // Lean into sideways runs.
+      const side = this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw)
+      t.roll = -side * 0.035
       t.lean += 0.12
       if (sp <= 0.3) {
         t.rl = -0.3
@@ -442,8 +464,8 @@ export class Person {
     const a = this.act
     if (a) {
       const u = clamp(a.t / a.dur, 0, 1),
-        w = clamp(u / 0.3, 0, 1),
-        q = clamp((u - 0.3) / 0.28, 0, 1),
+        w = clamp(u / BACKSWING, 0, 1),
+        q = clamp((u - BACKSWING) / 0.28, 0, 1),
         sm = q * q * (3 - 2 * q)
       if (a.n === 'over') {
         t.rs = lerp(-2.3 * w, -0.55, sm)

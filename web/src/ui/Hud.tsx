@@ -4,53 +4,70 @@ import type { CSSProperties, PointerEvent } from 'react'
 import { useHud } from '../game/hud'
 import type { Score } from '../game/hud'
 import { input, press, release } from '../game/input'
+import { save } from '../game/save'
 import { num, t } from '../game/text'
 import type { Button } from '../game/types'
-import { RoundButton } from './parts'
+import { ActionArt } from './ActionArt'
+import { toneOf } from './actions'
+import { Keycap, RoundButton } from './parts'
 
-export const Hud = ({ touch, onPause }: { touch: boolean; onPause: () => void }) => (
+type Faces = [you: string, rival: string]
+type HudProps = { touch: boolean; faces: Faces; onSound: () => void; onPause: () => void }
+export const Hud = ({ touch, faces, onSound, onPause }: HudProps) => (
   <div className={`pointer-events-none fixed inset-0 select-none ${touch ? 'touch' : ''}`}>
     {touch && <Stick />}
-    <ScoreBoard />
+    <ScoreBoard faces={faces} />
     <Messages />
     <Meters />
     <ActionButtons />
-    <RoundButton
-      className="pointer-events-auto absolute top-safe-3 right-safe-3.5 bg-deep ring-2 ring-white/12 hover:bg-teal"
-      label={t('pause')}
-      icon="pause"
-      onClick={onPause}
-    />
+    <div className="pointer-events-auto absolute top-safe-3 left-safe-3.5 flex gap-2">
+      <RoundButton className="pill size-11 max-md:size-10" label={t('pause')} icon="pause" onClick={onPause} />
+      <RoundButton
+        className="pill size-11 max-md:hidden"
+        label={t('sound')}
+        icon={save.sound ? 'soundOn' : 'soundOff'}
+        onClick={onSound}
+      />
+    </div>
   </div>
 )
 
-const ScoreBoard = () => {
+const ScoreBoard = ({ faces }: { faces: Faces }) => {
   const score = useHud('score')
   if (!score) return null
   return (
-    <div className="scoreboard absolute top-safe-3 left-1/2 max-w-[calc(100%-148px)] -translate-x-1/2 overflow-hidden rounded-[14px]">
-      {score.kind === 'versus' ? <Versus score={score} /> : <CricketCard score={score} />}
+    <div className="scoreboard absolute top-safe-3 right-safe-3.5 max-w-[calc(100%-80px)] overflow-hidden rounded-2xl">
+      {score.kind === 'versus' ? <Versus score={score} faces={faces} /> : <CricketCard score={score} />}
     </div>
   )
 }
 const cell = 'flex items-center gap-2.25 px-3 py-1.5 max-md:gap-1.75 max-md:px-2.25'
-const figure = 'text-[25px] leading-tight tabular-nums max-md:text-[21px]'
+const face = 'size-10 rounded-full object-cover object-[50%_12%] ring-2 ring-edge/60 max-md:hidden'
+const figure = 'text-[30px] leading-tight tabular-nums max-md:text-[21px]'
 const name = 'max-w-57.5 truncate max-md:max-w-[21vw] max-md:text-sm'
 
-const Versus = ({ score: { left, right, middle } }: { score: Extract<Score, { kind: 'versus' }> }) => {
+const Versus = ({
+  score: { left, right, middle },
+  faces,
+}: {
+  score: Extract<Score, { kind: 'versus' }>
+  faces: Faces
+}) => {
   const dot = <i className="size-2.25 shrink-0 rounded-full bg-gold" />
   return (
     <div className="flex items-stretch whitespace-nowrap">
       <div className={cell}>
+        <img src={faces[0]} alt="" className={face} />
         {left.serving && dot}
         <span className={name}>{left.name}</span>
         <b className={figure}>{num(left.score)}</b>
       </div>
-      <div className={`${cell} bg-chili font-bold`}>{middle}</div>
+      <div className={`${cell} bg-white/10 text-lg font-bold text-gold`}>{middle}</div>
       <div className={cell}>
         {right.serving && dot}
         <b className={figure}>{num(right.score)}</b>
         <span className={name}>{right.name}</span>
+        <img src={faces[1]} alt="" className={face} />
       </div>
     </div>
   )
@@ -62,14 +79,14 @@ const CricketCard = ({ score }: { score: Extract<Score, { kind: 'cricket' }> }) 
       <b className={figure}>{score.runs}</b>
     </div>
     <div className={cell}>{score.overs}</div>
-    <div className={`${cell} bg-chili font-bold`}>{score.middle}</div>
+    <div className={`${cell} bg-white/10 font-bold text-gold`}>{score.middle}</div>
     <div className="flex min-h-7.75 w-full items-center justify-center gap-1.25 px-2.5 pt-1 pb-1.5">
       {score.balls.length === 0 && <span>{t('thisOver')}</span>}
       {score.balls.slice(-10).map((ball, i) => (
         <i
           key={i}
           className={`h-5.25 min-w-5.5 rounded-full px-1.25 text-center text-[13px] leading-5.5 not-italic ${
-            ball === 'W' ? 'bg-chili' : ball === 4 ? 'bg-gold text-ink' : 'bg-[#1a5054]'
+            ball === 'W' ? 'bg-chili' : ball === 4 ? 'bg-gold text-ink' : 'bg-white/18'
           }`}
         >
           {num(ball)}
@@ -83,12 +100,12 @@ const Messages = () => {
   const message = useHud('message')
   const tip = useHud('tip')
   return (
-    <div role="status" className="absolute inset-x-4 top-[max(108px,18%)] grid justify-items-center gap-3 text-center">
-      {tip && <p className="scoreboard rounded-[20px] px-4.25 py-1.75">{tip}</p>}
+    <div role="status" className="absolute inset-x-4 top-[max(96px,16%)] grid justify-items-center gap-3 text-center">
+      {tip && <p className="scoreboard rounded-full px-5 py-2 text-lg">{tip}</p>}
       {message && (
         <div>
           <b
-            className={`block font-title text-[clamp(46px,9vw,88px)] leading-snug font-normal short:text-[44px] ${message.good ? 'title' : 'title-cold'}`}
+            className={`block font-title text-[clamp(56px,10vw,112px)] leading-snug font-normal short:text-[44px] ${message.good ? 'title' : 'title-cold'}`}
           >
             {message.title}
           </b>
@@ -145,13 +162,21 @@ const ActionButtons = () => {
           type="button"
           tabIndex={-1}
           data-button={id}
-          className={`pointer-events-auto touch-none font-bold active:brightness-125 ${labels[i] ? '' : 'invisible'}`}
+          className={`pointer-events-auto touch-none font-bold ${labels[i] ? '' : 'invisible'}`}
           onPointerDown={down(id)}
           onPointerUp={() => release(id)}
           onPointerCancel={() => release(id)}
         >
-          {labels[i] && t(labels[i])}
-          <kbd>{key}</kbd>
+          {labels[i] && (
+            <>
+              <span className="orb" style={{ '--tone': toneOf(labels[i]) } as CSSProperties}>
+                <ActionArt action={labels[i]} className="size-[58%]" />
+              </span>
+              <span className="action-name">
+                {t(labels[i])} <Keycap>{key}</Keycap>
+              </span>
+            </>
+          )}
         </button>
       ))}
     </div>

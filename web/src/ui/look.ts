@@ -1,13 +1,12 @@
 /** How each sport and player is pictured in the menus. */
 import { portrait } from '../engine/portraits'
 import type { Kit } from '../engine/portraits'
-import { HEROES } from '../game/roster'
 import type { Hero, Rival, SportId } from '../game/types'
 
-export const SPORT_LOOK: Record<SportId, { kit: Kit; tint: number; accent: string; hero: string }> = {
-  badminton: { kit: 'racket', tint: 0x12716c, accent: '#1fb8a6', hero: 'shuvo' },
-  cricket: { kit: 'bat', tint: 0x8a1f3a, accent: '#ff4d6a', hero: 'tanvir' },
-  football: { kit: 'ball', tint: 0x4b2f8a, accent: '#a07bff', hero: 'gaffar' },
+export const SPORT_LOOK: Record<SportId, { kit: Kit; tint: number; accent: string }> = {
+  badminton: { kit: 'racket', tint: 0x12716c, accent: '#1fb8a6' },
+  cricket: { kit: 'bat', tint: 0x8a1f3a, accent: '#ff4d6a' },
+  football: { kit: 'ball', tint: 0x4b2f8a, accent: '#a07bff' },
 }
 const RIVAL_TINT = 0x6a2436
 const SKINS = [0x9a6240, 0x7f4d30, 0xb07a52, 0x8a5636]
@@ -15,11 +14,6 @@ const SKINS = [0x9a6240, 0x7f4d30, 0xb07a52, 0x8a5636]
 export const heroPicture = (hero: Hero, sport: SportId) => {
   const { kit, tint } = SPORT_LOOK[sport]
   return portrait({ look: hero.look, kit, tint })
-}
-export const sportPicture = (sport: SportId) => {
-  const { kit, tint, hero } = SPORT_LOOK[sport]
-  const { look } = HEROES.find((h) => h.id === hero) ?? HEROES[0]
-  return portrait({ look, kit, tint, wide: true })
 }
 export const rivalPicture = (rival: Rival, sport: SportId) => {
   const { kit } = SPORT_LOOK[sport]

@@ -162,7 +162,7 @@ export const squadName = (team: number, i: number, offset = 0) =>
 
 /** Rivals in order: the first is the easiest and the last is the hardest. */
 const ladder = (list: Omit<Rival, 'no' | 'lvl'>[]): Rival[] =>
-  list.map((rival, i) => ({ ...rival, no: i, lvl: 0.08 + (i / (list.length - 1)) * 0.9 }))
+  list.map((rival, i) => ({ ...rival, no: i, lvl: 0.3 + (i / (list.length - 1)) * 0.68 }))
 
 const RIVALS = {
   badminton: ladder([

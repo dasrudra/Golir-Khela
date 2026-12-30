@@ -107,8 +107,10 @@ export type StreetOptions = {
   glow: number
   bulb: number
   reach: number
-  /** Main light and soft light from the sky. */
-  key: number
+  /** The lamps that light the game. Each hangs at x, z and shines at tx, tz. The first two cast the long shadows. */
+  lamps: { x: number; z: number; tx: number; tz: number }[]
+  /** Strength of those lamps, and of the faint light from the sky. */
+  lamp: number
   fill: number
   dirt: string
   poles: [x: number, z: number][]
@@ -131,25 +133,29 @@ const lampPower = (brightness: number, reach: number) => ((brightness * 0.54 * r
 export const buildStreet = (o: StreetOptions): Street => {
   const s = new THREE.Scene(),
     b = new Batch(),
-    fogC = 0x23393d
+    fogC = 0x1d232b
   s.background = new THREE.Color(fogC)
   s.fog = new THREE.FogExp2(fogC, o.fog * 1.25)
   const [halfX, halfZ] = o.shape.kind === 'lane' ? [o.shape.halfX, o.shape.halfZ] : [o.shape.radius, o.shape.radius],
     circle = o.shape.kind === 'round' ? o.shape.radius : 0
-  const sun = new THREE.DirectionalLight(raw(0xffcf96), o.key * 0.5 * Math.PI),
-    R = circle || Math.max(halfX, halfZ) + 1
-  sun.position.set(R * 0.5, R * 1.25 + 6, R * 0.25)
-  sun.castShadow = true
-  const sc = sun.shadow.camera
-  sc.left = sc.bottom = -R
-  sc.right = sc.top = R
-  sc.near = 1
-  sc.far = R * 4 + 20
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.bias = -0.0006
-  sun.shadow.normalBias = 0.03
-  s.add(sun)
-  s.add(new THREE.HemisphereLight(raw(0x6fa3b0), raw(0x33241c), o.fill * 0.42 * Math.PI))
+  const R = circle || Math.max(halfX, halfZ) + 1
+  /* warm lamps over a dark lane: this contrast is what makes it feel like night */
+  o.lamps.forEach(({ x, z, tx, tz }, i) => {
+    const light = new THREE.SpotLight(raw(0xffb468), o.lamp * Math.PI, o.reach, 1.12, 0.85, 1)
+    light.position.set(x, o.poleH - 0.2, z)
+    light.target.position.set(tx, 0, tz)
+    if (i < 2) {
+      light.castShadow = true
+      light.shadow.mapSize.set(stage.low ? 1024 : 2048, stage.low ? 1024 : 2048)
+      light.shadow.camera.near = 0.6
+      light.shadow.camera.far = o.reach
+      light.shadow.bias = -0.0004
+      light.shadow.normalBias = 0.025
+      light.shadow.radius = 2.5
+    }
+    s.add(light, light.target)
+  })
+  s.add(new THREE.HemisphereLight(raw(0x7288a8), raw(0x3a2c22), o.fill * 0.3 * Math.PI))
   const walls = [0, 1, 2].map(() => new Batch()),
     eb = new Batch(),
     sg = new Batch(),
@@ -379,7 +385,8 @@ export const buildStreet = (o: StreetOptions): Street => {
       .box(0x6d5236, 1.04, 0.05, 0.09, 0, h - 0.53, 0.09)
       .reset()
     eb.at(x, z, ry)
-    for (let q = 0; q < 6; q++) eb.ball(0xffdf9a, 0.1, ((q % 3) - 1) * 0.3, h - 0.04 - ((q / 3) | 0) * 0.32, 0.2)
+    eb.box(0xff9c2e, 0.9, 0.58, 0.05, 0, h - 0.2, 0.14)
+    for (let q = 0; q < 6; q++) eb.ball(0xffcf7a, 0.07, ((q % 3) - 1) * 0.28, h - 0.05 - ((q / 3) | 0) * 0.3, 0.2)
     eb.reset()
     const cg = new THREE.CylinderGeometry(0.35, h * 0.5, h, 24, 1, true)
     cg.translate(0, -h / 2, 0)
@@ -387,9 +394,9 @@ export const buildStreet = (o: StreetOptions): Street => {
       cg,
       new THREE.MeshBasicMaterial({
         map: beamTex(),
-        color: raw(0xffb765),
+        color: raw(0xff9d3c),
         transparent: true,
-        opacity: 0.06,
+        opacity: 0.07,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -400,8 +407,8 @@ export const buildStreet = (o: StreetOptions): Street => {
     cone.rotation.set(0, ry, 0, 'YXZ')
     cone.rotation.x = -0.42
     s.add(cone)
-    s.add(glow(0xffb75a, o.glow * 0.8, x * 0.97, h - 0.2, z * 0.97, 0.4))
-    s.add(glow(0xffb35c, o.glow * 3.4, x, h - 0.3, z, 0.07))
+    s.add(glow(0xff9a35, o.glow * 0.95, x * 0.97, h - 0.2, z * 0.97, 0.75))
+    s.add(glow(0xff8a2a, o.glow * 3, x, h - 0.3, z, 0.07))
     if (i < (stage.low ? 2 : 4)) {
       const l = new THREE.PointLight(raw(0xffbe74), lampPower(o.bulb, o.reach), o.reach, 1)
       l.position.set(x * 0.94, h - 0.3, z * 0.94)
@@ -494,7 +501,7 @@ export const buildStreet = (o: StreetOptions): Street => {
       m = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowTex(),
-          color: raw(0x8fb0b4),
+          color: raw(0xa9a7a6),
           opacity: 0.04,
           transparent: true,
           depthWrite: false,

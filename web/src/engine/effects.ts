@@ -36,10 +36,10 @@ void main() {
   #include <colorspace_fragment>
   vec3 c = gl_FragColor.rgb;
   vec2 fromCentre = vUv - 0.5;
-  c *= 1.0 - dot(fromCentre, fromCentre) * 0.62;
+  c *= 1.0 - dot(fromCentre, fromCentre) * 0.8;
   float light = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(vec3(light), c, 1.1);
-  c += vec3(-0.012, 0.002, 0.014) * (1.0 - light);
+  c += vec3(0.0, 0.002, 0.012) * (1.0 - light);
   c += (grain(vUv) - 0.5) * 0.022;
   gl_FragColor = vec4(c, 1.0);
 }`

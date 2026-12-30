@@ -23,6 +23,7 @@ const KEYS: Record<string, Button> = {
   KeyK: 'b',
   KeyL: 'c',
   Space: 'd',
+  ShiftLeft: 'd',
   KeyH: 'a',
   Digit1: 'a',
   Digit2: 'b',

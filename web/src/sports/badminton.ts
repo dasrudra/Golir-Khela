@@ -2,10 +2,9 @@
 import * as THREE from 'three'
 import { hud } from '../game/hud'
 import { input } from '../game/input'
-import { clamp, dist2, gauss, lerp, rnd } from '../game/maths'
+import { clamp, dist2, ease, gauss, lerp, rnd } from '../game/maths'
 import type { Point, Vec3 } from '../game/maths'
 import { currentHero, nameOf } from '../game/roster'
-import { save } from '../game/save'
 import { finishMatch } from '../game/result'
 import { buzz, sound } from '../game/sound'
 import { num, t } from '../game/text'
@@ -14,9 +13,9 @@ import type { Look, MatchConfig, Sport, Stats } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, showStreet, stage } from '../engine/stage'
+import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
 import { buildStreet, rowsOfPeople } from '../engine/street'
-import { canvasTex } from '../engine/textures'
+import { canvasTex, glow } from '../engine/textures'
 
 /** Half court width and length, net height, short service line, gravity and air drag of the shuttle. */
 const HW = 2.59,
@@ -26,6 +25,11 @@ const HW = 2.59,
   G = 9.81,
   K = 0.212
 type Shot = 'clear' | 'smash' | 'drop' | 'drive'
+/** The height at which each shot is hit best. */
+const BEST_HEIGHT: Record<Shot, number> = { smash: 2.45, clear: 2, drop: 1.9, drive: 1.5 }
+/** How far a player can reach, standing and diving. */
+const REACH = 1.25,
+  DIVE_REACH = 2.05
 type PathPoint = Vec3 & { t: number }
 /** Where a player means to meet the shuttle. */
 type Plan = Point & { t: number; react: number; leave?: boolean }
@@ -54,7 +58,7 @@ class Player extends Person {
     this.side = side
     this.stats = stats
     this.skill = skill
-    this.speed = 3.9 + stats.speed * 0.34 + (skill ?? 0) * 1.1
+    this.speed = skill === null ? 4.5 + stats.speed * 0.32 : 4.3 + skill * 1.9
     this.hold('racket', side > 0 ? 0xf7c948 : 0x58c8ff)
     this.stance = 'ready'
     this.yaw = this.want = side > 0 ? Math.PI : 0
@@ -89,6 +93,8 @@ type State = {
   rally: number
   longest: number
   smashes: number
+  /** Seconds left of the tiny pause that gives a great hit its weight. */
+  freeze: number
   /** True when both players are bots, behind the menus. */
   auto: boolean
 }
@@ -162,17 +168,21 @@ const build = () => {
   const street = buildStreet({
     shape: { kind: 'lane', halfX: 4.4, halfZ: 8.6 },
     gap: 1.6,
-    fog: 0.03,
-    poleH: 4.6,
-    glow: 3.6,
-    bulb: 1.25,
-    reach: 19,
-    key: 1,
-    fill: 0.72,
-    dirt: '#77604a',
+    fog: 0.024,
+    poleH: 4.2,
+    glow: 3.4,
+    bulb: 0.5,
+    reach: 17,
+    lamps: [
+      { x: -3.7, z: -0.8, tx: 0.6, tz: 1.6 },
+      { x: 3.7, z: -0.8, tx: -0.6, tz: 1.6 },
+    ],
+    lamp: 5,
+    fill: 0.8,
+    dirt: '#5d4c3d',
     poles: [
-      [-3.9, 0],
-      [3.9, 0],
+      [-3.9, -0.8],
+      [3.9, -0.8],
       [-4.2, -8],
       [4.2, -8],
     ],
@@ -252,14 +262,21 @@ const build = () => {
   shuttle.add(sk, cork)
   shuttle.scale.setScalar(1.45)
   s.add(shuttle)
+  const flash = glow(0xfff0c0, 1, 0, -5, 0, 0)
+  s.add(flash)
   return {
     street,
     shuttle,
-    landing: ring(s, 0x58c8ff, 0.42, 0.08),
+    landing: ring(s, 0x22d9ff, 0.44, 0.13),
+    /** Closes in on the landing ring as the shuttle comes down. */
+    closing: ring(s, 0xffffff, 0.44, 0.03),
+    flash,
     shadow: ring(s, 0x0c1112, 0.13, 0.13),
-    trail: trail(s, 0xfff2cf),
+    trail: trail(s, 0xfff2cf, 18),
   }
 }
+const RING_WAIT = new THREE.Color(0x22d9ff).multiplyScalar(1.7),
+  RING_NOW = new THREE.Color(0x4cff7a).multiplyScalar(1.7)
 const indexOf = (p: Player) => (p === g.players[0] ? 0 : 1)
 const rivalOf = (p: Player) => g.players[1 - indexOf(p)]
 const start = (cfg: MatchConfig) => {
@@ -296,6 +313,7 @@ const start = (cfg: MatchConfig) => {
     rally: 0,
     longest: 0,
     smashes: 0,
+    freeze: 0,
     auto: demo,
     players: [
       new Player(1, hero.look, hero, demo ? 0.7 : null),
@@ -337,25 +355,37 @@ const showScore = () => {
       middle: num(g.to),
     })
 }
-/** Works out a shot: where to aim, how far off it goes, and the speed that gets it there. */
-const launch = (p: Player, kind: Shot) => {
+/** How well this shot will be hit, from 0 to 1: close to the body, at the right height, and balanced. */
+const quality = (p: Player, kind: Shot) => {
+  const far = clamp((dist2(g.p, p) - 0.55) / (REACH - 0.55), 0, 1.4),
+    height = Math.abs(g.p.y - BEST_HEIGHT[kind]),
+    rushing = Math.hypot(p.vx, p.vz) / p.speed
+  return clamp(1.12 - far * 0.42 - height * 0.36 - rushing * 0.12 - (p.down > 0 ? 0.45 : 0), 0.05, 1)
+}
+/** Where a bot aims: away from the opponent, more often the better it is. */
+const pickTarget = (p: Player, kind: Shot) => {
   const o = rivalOf(p),
-    human = p.skill === null,
+    L = p.skill ?? 1,
+    clever = Math.random() < 0.25 + L * 0.65,
+    // Think about where the opponent is heading, not only where they are.
+    ox = o.x + o.vx * 0.35
+  const x = clever ? -Math.sign(ox || rnd(-1, 1)) * rnd(1.3, 2.25) : rnd(-1.7, 1.7),
+    depth = clever ? (Math.abs(o.z) < 3.4 ? 1 : -1) : rnd(-1, 1)
+  return { x, depth: kind === 'clear' ? Math.max(depth, rnd(-0.2, 1)) : depth }
+}
+/** Works out a shot: where to aim, how far off it goes, and the speed that gets it there. */
+const launch = (p: Player, wanted: Shot) => {
+  const human = p.skill === null,
     L = p.skill ?? 1,
     y = g.p.y,
-    sd = -p.side
-  let ax, depth
-  if (human) {
-    ax = Math.abs(input.x) > 0.25 ? Math.sign(input.x) * rnd(1.5, 2.15) : rnd(-0.7, 0.7)
-    depth = input.y
-  } else {
-    ax = Math.random() < 0.35 + L * 0.5 ? -Math.sign(o.x || 1) * rnd(1, 2.2) : rnd(-1.8, 1.8)
-    depth = Math.abs(o.z) < 3.2 ? 1 : rnd(-1, 1)
-  }
+    kind = wanted === 'smash' && y < 1.7 ? 'drive' : wanted,
+    good = quality(p, kind)
+  const target = human
+    ? { x: Math.abs(input.x) > 0.25 ? input.x * rnd(1.9, 2.25) : rnd(-0.5, 0.5), depth: input.y }
+    : pickTarget(p, kind)
   let tz: number, ang: number[]
-  if (kind === 'smash' && y < 1.75) kind = 'drive'
   if (kind === 'smash') {
-    tz = depth < -0.3 ? rnd(3, 3.8) : rnd(4.3, 5.7)
+    tz = target.depth < -0.3 ? rnd(3, 3.8) : rnd(4.3, 5.7)
     ang = [-22, -18, -14, -10, -7, -4, -1, 3, 8, 14]
   } else if (kind === 'drop') {
     tz = rnd(1.1, 1.9)
@@ -364,14 +394,13 @@ const launch = (p: Player, kind: Shot) => {
     tz = rnd(4.6, 5.9)
     ang = [4, 9, 15, 22, 30, 40]
   } else {
-    tz = depth < -0.3 ? rnd(3.4, 4.2) : rnd(5.5, 6.3)
+    tz = target.depth < -0.3 ? rnd(3.4, 4.2) : rnd(5.5, 6.3)
     ang = y > 1.6 ? [36, 44, 52] : [50, 58, 65]
   }
-  const far = clamp(Math.hypot(g.p.x - p.x, g.p.z - p.z) / 1.4, 0, 1.2),
-    err = (0.1 + far * 0.34) * (1.25 - p.stats.control * 0.16) * (p.down > 0 ? 1.6 : 1) + (1 - L) * 0.22
-  const v = solve(g.p, clamp(ax + gauss() * err * 1.5, -3.4, 3.4), sd * (tz + gauss() * err * 1.3), ang)
+  const err = 0.06 + (1 - good) * (0.62 - p.stats.control * 0.06) + (1 - L) * 0.16
+  const v = solve(g.p, clamp(target.x + gauss() * err * 1.4, -3.4, 3.4), -p.side * (tz + gauss() * err * 1.2), ang)
   if (kind === 'smash') {
-    const f = 0.84 + p.stats.power * 0.032
+    const f = 0.8 + p.stats.power * 0.028 + good * 0.1
     if (f < 1) {
       v.x *= f
       v.z *= f
@@ -379,7 +408,22 @@ const launch = (p: Player, kind: Shot) => {
     }
   }
   fire(p, v, kind)
-  if (human && kind === 'smash') g.smashes++
+  impact(p, kind, good)
+}
+/** Everything you see and feel when a shot is struck. */
+const impact = (p: Player, kind: Shot, good: number) => {
+  const mine = p.skill === null,
+    sweet = good > 0.8
+  spot.flash.position.set(g.p.x, g.p.y, g.p.z)
+  spot.flash.material.opacity = sweet ? 1 : 0.55
+  spot.flash.scale.setScalar(kind === 'smash' ? 1.7 : sweet ? 1.2 : 0.7)
+  if (kind === 'smash') {
+    shake(sweet ? 0.075 : 0.04)
+    if (sweet && !g.auto) g.freeze = 0.05
+  }
+  if (!mine) return
+  if (kind === 'smash') g.smashes++
+  if (sweet) hud.tip(t('sweet'), 650)
 }
 const fire = (p: Player, v: Vec3, kind: Shot) => {
   g.v = v
@@ -403,53 +447,63 @@ const fire = (p: Player, v: Vec3, kind: Shot) => {
     if (p.side > 0 && !g.auto) buzz(20)
   }
 }
-/* pick the best reachable point on the shuttle's path */
+/** Picks the best point on the shuttle's path that this player can get to in time. */
 const plan = (p: Player) => {
-  const L = p.skill ?? 0.8,
-    react = lerp(0.34, 0.13, L),
+  p.plan = null
+  if (p.skill === null) return
+  const L = p.skill,
+    react = lerp(0.3, 0.1, L),
     e = g.land,
     outBy = Math.max(Math.abs(e.x) - HW, Math.abs(e.z) - HL)
-  p.plan = null
   if (e.z * p.side < 0) return
-  if (outBy > 0.12 && p.skill !== null && Math.random() < 0.35 + L * 0.6) {
+  if (outBy > 0.12 && Math.random() < 0.3 + L * 0.65) {
     p.plan = { leave: true, x: p.x, z: p.z, t: 9, react: 0 }
     return
   }
   let best: PathPoint | null = null,
     bs = -9
   for (const q of g.path) {
-    if (q.z * p.side < 0.35 || q.y > 2.55 || q.y < 0.3) continue
-    const d = Math.max(0, Math.hypot(q.x - p.x, q.z - p.z) - 0.75),
-      slack = q.t - react - d / p.speed
+    if (q.z * p.side < 0.35 || q.y > 2.6 || q.y < 0.3) continue
+    // 0.12 s is lost getting up to speed.
+    const d = Math.max(0, dist2(q, p) - 0.7),
+      slack = q.t - react - 0.12 - d / p.speed
     if (slack < 0) continue
-    const s = (q.y > 1.9 ? 1.4 : q.y > 1 ? 1 : 0.5) + Math.min(slack, 0.3)
+    const s = (q.y > 1.95 ? 1.5 : q.y > 1.1 ? 1 : 0.5) + Math.min(slack, 0.3)
     if (s > bs) {
       bs = s
       best = q
     }
   }
-  if (best) p.plan = { x: clamp(best.x, -3.3, 3.3), z: best.z + p.side * 0.28, t: best.t, react }
+  if (best) p.plan = { x: clamp(best.x, -3.3, 3.3), z: best.z + p.side * 0.3, t: best.t, react }
   else p.plan = { x: e.x, z: e.z, t: e.t - 0.12, react }
-  p.willMiss =
-    p.skill !== null &&
-    Math.random() < (g.shot === 'smash' ? lerp(0.34, 0.07, L) : lerp(0.13, 0.012, L)) * (best && bs < 0.75 ? 1.7 : 1)
+  const hard = g.shot === 'smash' ? lerp(0.26, 0.04, L) : lerp(0.09, 0.004, L),
+    rushed = best && bs < 0.75 ? 1.8 : 1,
+    // Long rallies tire everyone a little.
+    tired = 1 + Math.min(g.rally, 30) * 0.012
+  p.willMiss = Math.random() < hard * rushed * tired
 }
 /** Can this player touch the shuttle right now? */
 const canReach = (p: Player) =>
-  dist2(g.p, p) < (p.down > 0 ? 2.05 : 1.42) &&
+  dist2(g.p, p) < (p.down > 0 ? DIVE_REACH : REACH) &&
   g.p.y > 0.1 &&
   g.p.y < 2.72 &&
   g.p.z * p.side > 0.05 &&
   g.last !== indexOf(p)
+/** Speeds up and slows down like a real body, instead of starting and stopping at once. */
+const run = (p: Player, vx: number, vz: number, dt: number) => {
+  const faster = Math.hypot(vx, vz) > Math.hypot(p.vx, p.vz),
+    k = ease(dt, faster ? 11 : 14)
+  p.vx = lerp(p.vx, vx, k)
+  p.vz = lerp(p.vz, vz, k)
+  p.x += p.vx * dt
+  p.z += p.vz * dt
+}
 const moveTo = (p: Player, x: number, z: number, sp: number, dt: number) => {
   const dx = x - p.x,
     dz = z - p.z,
-    d = Math.hypot(dx, dz),
-    v = Math.min(sp, d * 9)
-  p.vx = d > 0.02 ? (dx / d) * v : 0
-  p.vz = d > 0.02 ? (dz / d) * v : 0
-  p.x += p.vx * dt
-  p.z += p.vz * dt
+    d = Math.hypot(dx, dz) || 1,
+    v = Math.min(sp, d * 7)
+  run(p, (dx / d) * v, (dz / d) * v, dt)
 }
 const ai = (p: Player, dt: number) => {
   if (p.down > 0) return
@@ -460,23 +514,27 @@ const ai = (p: Player, dt: number) => {
       return
     }
     if (g.flight > q.react) moveTo(p, q.x, q.z, p.speed, dt)
-    else p.vx = p.vz = 0
+    else run(p, 0, 0, dt)
     const near = canReach(p)
     if (near && !p.willMiss && g.flight >= q.t - 0.05 && p.cool <= 0) {
       const y = g.p.y,
         L = p.skill ?? 1,
-        u = Math.random()
+        u = Math.random(),
+        o = rivalOf(p),
+        deep = Math.abs(o.z) > 4.4
       let k: Shot
-      if (y > 1.95 && Math.abs(g.p.z) < 5.8) k = u < 0.28 + L * 0.4 ? 'smash' : u < 0.72 ? 'drop' : 'clear'
-      else if (y > 1.3) k = u < 0.35 ? 'drive' : u < 0.6 ? 'drop' : 'clear'
-      else k = Math.abs(g.p.z) < 3 && u < 0.4 ? 'drop' : 'clear'
+      if (y > 1.95 && Math.abs(g.p.z) < 5.9)
+        k = u < 0.3 + L * 0.35 ? 'smash' : u < (deep ? 0.9 : 0.72) ? 'drop' : 'clear'
+      else if (y > 1.3) k = u < 0.3 ? 'drive' : u < (deep ? 0.75 : 0.5) ? 'drop' : 'clear'
+      else k = Math.abs(g.p.z) < 3 && u < (deep ? 0.6 : 0.3) ? 'drop' : 'clear'
       if (k === 'smash') p.jump = 0.34
       swingAnim(p, k)
       launch(p, k)
     } else if (p.willMiss && near && !p.act && g.flight > q.t) swingAnim(p, 'clear')
-  } else moveTo(p, 0, p.side * 3.7, p.speed * 0.75, dt)
+  } else moveTo(p, g.land.x * 0.12, p.side * 3.8, p.speed * 0.8, dt)
 }
-const swingAnim = (p: Player, k: Shot) => p.do(k === 'smash' || g.p.y > 1.55 ? 'over' : 'under', 0.42)
+const armFor = (k: Shot) => (k === 'smash' || g.p.y > 1.55 ? 'over' : 'under')
+const swingAnim = (p: Player, k: Shot) => p.hitNow(armFor(k), 0.42)
 const human = (p: Player, dt: number) => {
   const I = input,
     serveMe = g.phase === 'serve' && g.server === 0
@@ -493,19 +551,11 @@ const human = (p: Player, dt: number) => {
     return
   }
   if (g.phase !== 'rally') {
-    p.vx = p.vz = 0
+    run(p, 0, 0, dt)
     return
   }
-  const m = Math.hypot(I.x, I.y)
-  if (m > 0.15) {
-    p.vx = I.x * p.speed
-    p.vz = -I.y * p.speed
-    p.x += p.vx * dt
-    p.z += p.vz * dt
-  } else if (save.assist && p.plan && !p.plan.leave && g.last === 1 && g.flight > 0.12)
-    moveTo(p, p.plan.x, p.plan.z, p.speed * 0.72, dt)
-  else if (g.last === 0 && save.assist) moveTo(p, 0, 3.8, p.speed * 0.45, dt)
-  else p.vx = p.vz = 0
+  // The player moves only when you say so.
+  run(p, I.x * p.speed, -I.y * p.speed, dt)
   p.x = clamp(p.x, -3.6, 3.6)
   p.z = clamp(p.z, 0.5, 7.6)
   for (const [b, k] of [
@@ -514,7 +564,8 @@ const human = (p: Player, dt: number) => {
     ['c', 'drop'],
   ] as const)
     if (I.pressed[b] && p.cool <= 0) {
-      p.swing = { shot: k, t: 0.26 }
+      p.swing = { shot: k, t: 0.28 }
+      if (g.last === 1) p.windUp(k === 'smash' || g.p.y > 1.2 ? 'over' : 'under', 0.42)
     }
   if (I.pressed.d && g.last === 1 && p.cool <= 0) {
     const dx = g.land.x - p.x,
@@ -562,6 +613,10 @@ const point = (w: 0 | 1, why: TextKey) => {
 }
 const update = (dt: number) => {
   if (!running) return
+  if (g.freeze > 0) {
+    g.freeze -= dt
+    return
+  }
   g.t += dt
   g.players.forEach((p) => {
     p.cool = Math.max(0, p.cool - dt)
@@ -577,7 +632,7 @@ const update = (dt: number) => {
     }
     if (p.skill === null) human(p, dt)
     else if (g.phase !== 'serve') ai(p, dt)
-    if (p.down <= 0) p.want = p.side > 0 ? Math.PI : 0
+    if (p.down <= 0) p.want = p.side > 0 ? Math.PI - p.vx * 0.14 : p.vx * 0.14
     p.jump = Math.max(0, p.jump - dt)
     p.y = p.jump > 0 ? Math.sin((p.jump / 0.34) * Math.PI) * 0.42 : 0
     if (p.swing) {
@@ -591,7 +646,7 @@ const update = (dt: number) => {
       } else if (p.swing.t <= 0) {
         p.swing = null
         if (p.down <= 0) {
-          p.do('over', 0.4)
+          p.hitNow('over', 0.4)
           p.cool = 0.22
           if (g.phase === 'rally' && g.last === 1) hud.tip(t('early'), 700)
         }
@@ -652,23 +707,31 @@ const update = (dt: number) => {
   const flying = g.phase === 'rally'
   spot.trail.push(g.p, flying && sp > 6)
   spot.landing.visible = flying && g.last === 1 && !g.inNet && !g.cfg.demo
+  spot.closing.visible = spot.landing.visible
   if (spot.landing.visible) {
+    const u = 1 + clamp(g.land.t - g.flight - 0.25, 0, 1.6) * 1.1
     spot.landing.position.set(g.land.x, 0.03, g.land.z)
-    const u = 1 + clamp(g.land.t - g.flight, 0, 1.5) * 0.5
-    spot.landing.scale.set(u, u, 1)
+    spot.closing.position.set(g.land.x, 0.03, g.land.z)
+    spot.closing.scale.set(u, u, 1)
+    // Green means: hit it now.
+    spot.landing.material.color.copy(canReach(g.players[0]) ? RING_NOW : RING_WAIT)
   }
+  spot.flash.material.opacity *= 1 - ease(dt, 13)
+  if (spot.flash.material.opacity < 0.01) spot.flash.position.y = -5
   spot.shadow.visible = flying
   spot.shadow.position.set(g.p.x, 0.022, g.p.z)
 }
+/** Follows from behind your player, and rises with a high shuttle so you never lose it. */
 const camera = (dt: number) => {
-  const p = g.players[0]
-  setZoom(46, 40)
-  const tall = stage.camera.aspect < 0.8
+  const p = g.players[0],
+    tall = stage.camera.aspect < 0.8,
+    high = clamp(g.p.y - 3.2, 0, 4)
+  setZoom(47, 40)
   look(
-    [p.x * 0.32, tall ? 5.8 : 4.4, tall ? 13.6 : 11.9],
-    [p.x * 0.18 + g.p.x * 0.08, tall ? 0.2 : 0.75, tall ? -0.6 : -1],
+    [p.x * 0.55, (tall ? 4.6 : 3.45) + high * 0.22, (tall ? 8.8 : 6.9) + p.z * 0.78 + high * 0.25],
+    [p.x * 0.4 + g.p.x * 0.08, (tall ? 0.5 : 0.95) + high * 0.2, p.z * 0.5 - 2.7],
     dt,
-    5,
+    4.5,
   )
 }
 

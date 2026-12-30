@@ -15,9 +15,9 @@ import type { MatchConfig, MatchResult, Rival, SportId } from '../game/types'
 import { HowToPlay, PauseMenu, Result, Settings, Toss } from './dialogs'
 import { Home } from './Home'
 import { Hud } from './Hud'
-import { Setup } from './Setup'
+import { heroPicture, rivalPicture } from './look'
 
-type Screen = 'home' | 'setup' | 'match'
+type Screen = 'home' | 'match'
 type Box =
   | { kind: 'how'; beforeMatch: boolean }
   | { kind: 'toss'; won: boolean; theyBat: boolean }
@@ -30,7 +30,7 @@ const Game = () => {
   const [screen, setScreen] = useState<Screen>('home')
   const [box, setBox] = useState<Box | null>(null)
   const [sport, setSport] = useState<SportId>('badminton')
-  const [rivalNo, setRivalNo] = useState(0)
+  const [rivalNo, setRivalNo] = useState(() => Math.min(save.open.badminton, rivalsFor('badminton').length) - 1)
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse)').matches)
   /** `save` is a plain object, so tell React when something in it has changed. */
   const [, saveChanged] = useReducer((n: number) => n + 1, 0)
@@ -106,11 +106,13 @@ const Game = () => {
     saveChanged()
   }
 
+  const toggleSound = () => changeSave({ sound: !save.sound })
+
   const openSport = (id: SportId) => {
+    if (id === sport) return
     setSport(id)
     setRivalNo(Math.min(save.open[id], rivalsFor(id).length) - 1)
     showDemo(id)
-    setScreen('setup')
   }
   const turnHero = (step: number) => {
     const heroes = heroesFor(sport)
@@ -161,25 +163,28 @@ const Game = () => {
 
       {state === 'ready' && screen === 'home' && (
         <Home
-          onPick={openSport}
-          onSound={() => changeSave({ sound: !save.sound })}
-          onLanguage={() => changeSave({ lang: save.lang === 'bn' ? 'en' : 'bn' })}
-          onSettings={() => setBox({ kind: 'settings', from: 'menu' })}
-        />
-      )}
-      {screen === 'setup' && (
-        <Setup
           sport={sport}
           rivalNo={rivalNo}
+          touch={touch}
+          onSport={openSport}
           onHero={turnHero}
           onRival={(step) => setRivalNo((rivalNo + step + rivals.length) % rivals.length)}
           onOption={(key, value) => changeSave({ cfg: { ...save.cfg, [key]: value } })}
-          onBack={() => setScreen('home')}
+          onSound={toggleSound}
+          onLanguage={() => changeSave({ lang: save.lang === 'bn' ? 'en' : 'bn' })}
+          onSettings={() => setBox({ kind: 'settings', from: 'menu' })}
           onHelp={() => setBox({ kind: 'how', beforeMatch: false })}
           onPlay={play}
         />
       )}
-      {screen === 'match' && <Hud touch={touch} onPause={() => live.pause()} />}
+      {screen === 'match' && (
+        <Hud
+          touch={touch}
+          faces={[heroPicture(currentHero(sport), sport), rivalPicture(rivals[rivalNo], sport)]}
+          onSound={toggleSound}
+          onPause={() => live.pause()}
+        />
+      )}
 
       {box?.kind === 'how' && (
         <HowToPlay

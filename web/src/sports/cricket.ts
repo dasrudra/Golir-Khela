@@ -16,7 +16,7 @@ import type { Look, MatchConfig, Sport } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, showStreet, stage } from '../engine/stage'
+import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
 import { buildStreet } from '../engine/street'
 
 import type { Spectator } from '../engine/crowd'
@@ -26,6 +26,8 @@ const R = 27,
   HITZ = 5.35,
   G = 9.81,
   RUN = 1.5
+/** The bat is this far from the middle of the batter's body. */
+const BAT = 0.58
 type Shot = 'defend' | 'ground' | 'loft'
 type Delivery = 'spin' | 'medium' | 'pace'
 
@@ -151,14 +153,15 @@ const build = () => {
   const street = buildStreet({
     shape: { kind: 'round', radius: R },
     gap: 4,
-    fog: 0.0125,
+    fog: 0.009,
     poleH: 8,
     glow: 7,
-    bulb: 1.7,
-    reach: 46,
-    key: 1.5,
-    fill: 0.95,
-    dirt: '#5f6242',
+    bulb: 0.7,
+    reach: 66,
+    lamps: pl.map(([x, z]) => ({ x, z, tx: x * 0.12, tz: z * 0.12 })),
+    lamp: 11,
+    fill: 0.9,
+    dirt: '#4d4f38',
     poles: pl,
     people: ppl,
     props: [
@@ -237,7 +240,9 @@ const build = () => {
     stumps,
     ball,
     timing: ring(s, 0xf7c948, 0.5, 0.05),
-    core: ring(s, 0xffffff, 0.5, 0.035),
+    core: ring(s, 0xffffff, 0.5, 0.05),
+    /** Under the fielder you control. */
+    runner: ring(s, 0xf7c948, 0.55, 0.1),
     mark: ring(s, 0xe8304f, 0.28, 0.1),
     fall: ring(s, 0x58c8ff, 0.6, 0.1),
     trail: trail(s, 0xfff2cf, 16),
@@ -338,7 +343,7 @@ const everyone = () => [g.striker, g.partner, ...g.fielders, g.umpire]
 const stop = () => {
   if (!running) return
   everyone().forEach((p) => p.remove())
-  ;[spot.timing, spot.core, spot.mark, spot.fall].forEach((r) => {
+  ;[spot.timing, spot.core, spot.mark, spot.fall, spot.runner].forEach((r) => {
     r.visible = false
   })
   running = false
@@ -449,7 +454,7 @@ const TYPES = { spin: { v: 9.2, turn: 1 }, medium: { v: 12, turn: 0.35 }, pace: 
 /** The ball leaves the hand, aimed at bx, bz with some error. */
 const release = (type: Delivery, bx: number, bz: number, acc: number) => {
   const T = TYPES[type],
-    lv = g.cfg.rival.lvl
+    lv = level()
   g.delivery = type
   bx += gauss() * acc * 0.85
   bz = clamp(bz + gauss() * acc * 2.2, -1.5, 4.7)
@@ -522,6 +527,8 @@ const fly = (p: Vec3, v: Vec3, dt: number) => {
   }
   return false
 }
+/** How good the other team is, from 0.1 to 1. The first teams are gentle, because cricket has the most to learn. */
+const level = () => (g.cfg.demo ? 0.6 : clamp(g.cfg.rival.lvl * 1.15 - 0.2, 0.1, 1))
 /** Like fly, but grass slows the ball down. */
 const roll = (p: Vec3, v: Vec3, dt: number) => {
   const b = fly(p, v, dt)
@@ -542,11 +549,14 @@ const roll = (p: Vec3, v: Vec3, dt: number) => {
 const strike = (k: Shot, err: number, dirDeg: number | null, pow: number) => {
   const c = mine() ? currentHero('cricket').control : 3,
     wdw = 1 + (c - 3) * 0.09,
-    e = Math.abs(err) / wdw
+    // How far the ball is from the middle of the bat. Bots always get in line.
+    wideOf = mine() ? Math.abs(g.arrive.x - (g.striker.x + BAT)) : 0,
+    e = Math.abs(err) / wdw + Math.max(0, wideOf - 0.22) * 0.22
   g.swung = true
   g.striker.do(k === 'defend' ? 'block' : 'swing', 0.5)
-  if ((g.wide && Math.abs(g.arrive.x) > 1.35) || e > 0.2) {
-    if (mine()) hud.tip(t(err < 0 ? 'tooEarly' : 'tooLate'), 900)
+  g.striker.vx = 0
+  if ((g.wide && Math.abs(g.arrive.x) > 1.35) || e > 0.2 || wideOf > 0.85) {
+    if (mine()) hud.tip(t(wideOf > 0.6 ? 'moveOver' : err < 0 ? 'tooEarly' : 'tooLate'), 900)
     return
   }
   const q = e < 0.06 ? 2 : e < 0.14 ? 1 : 0
@@ -585,6 +595,7 @@ const go = (deg: number, sp: number, el: number) => {
   sound.bat(clamp(sp / 20, 0.1, 1))
   if (mine()) buzz(15)
   if (sp > 14) cheer(0.35)
+  if (sp > 17 && !g.cfg.demo) shake(0.05)
   chase()
 }
 /* send the best-placed fielder */
@@ -601,7 +612,7 @@ const chase = () => {
     tr.push({ x: p.x, y: p.y, z: p.z, t })
     if (Math.hypot(p.x, p.z) > R) break
   }
-  const sp = 3.8 + (g.bat === 0 ? g.cfg.rival.lvl * 1.1 : 0.55)
+  const sp = 3.8 + (g.bat === 0 ? level() * 1.1 : 0.55)
   g.fielders.forEach((f) => {
     f.job = null
     f.eta = 99
@@ -646,7 +657,7 @@ const callRun = () => {
 }
 const aiRun = () => {
   if (g.ended || g.dir || g.runs >= 3) return
-  const sk = g.cfg.demo ? 0.6 : g.cfg.rival.lvl
+  const sk = level()
   /** Seconds before the ball can be back at the stumps. */
   let T: number
   if (g.holder || g.thrown) {
@@ -815,6 +826,13 @@ const sideRun = (dt: number) => {
     }
   })
 }
+/** You move your batter along the crease yourself. */
+const shuffle = (dt: number) => {
+  const p = g.striker,
+    speed = 2 + currentHero('cricket').speed * 0.18
+  p.vx = lerp(p.vx, input.x * speed, ease(dt, 13))
+  p.x = clamp(p.x + p.vx * dt, -1.35, 0.6)
+}
 const update = (dt: number) => {
   if (!running) return
   g.t += dt
@@ -822,6 +840,7 @@ const update = (dt: number) => {
     B = g.fielders[0],
     me = mine(),
     bm = bowlMine()
+  if (me && (g.phase === 'ready' || g.phase === 'runup' || (g.phase === 'flight' && !g.swung))) shuffle(dt)
   if (g.phase === 'ready') {
     g.fielders.forEach((f) => {
       const d = goTo(f, f.homeX, f.homeZ, 6.5, dt)
@@ -844,7 +863,7 @@ const update = (dt: number) => {
           return
         }
     } else if (g.t > 1.5) {
-      const L = g.cfg.demo ? 0.6 : g.cfg.rival.lvl
+      const L = level()
       g.phase = 'runup'
       g.t = 0
       g.delivery = pick(['spin', 'medium', 'pace', 'medium'] as const)
@@ -899,7 +918,7 @@ const update = (dt: number) => {
         sound.bounce(5)
       }
     const L = g.arrive.t - g.ft
-    g.striker.x = lerp(g.striker.x, clamp(g.arrive.x - 0.58, -1.2, 0.35), ease(dt, 7))
+    if (!me) g.striker.x = lerp(g.striker.x, clamp(g.arrive.x - BAT, -1.2, 0.35), ease(dt, 7))
     if (!g.swung) {
       if (me) {
         for (const [b, k] of [
@@ -917,7 +936,7 @@ const update = (dt: number) => {
             break
           }
       } else if (g.bot.shot !== 'none' && g.ft >= g.bot.at)
-        strike(g.bot.shot, g.bot.at - (g.arrive.t - 0.1), g.bot.dir, 2 + g.cfg.rival.lvl * 3)
+        strike(g.bot.shot, g.bot.at - (g.arrive.t - 0.1), g.bot.dir, 2 + level() * 3)
     }
     if (g.pending && g.ft >= g.contact - 0.001) {
       const f = g.pending
@@ -957,10 +976,10 @@ const update = (dt: number) => {
     spot.timing.visible = spot.core.visible = me && g.phase === 'flight' && !g.swung && L > 0.02
     if (spot.timing.visible) {
       const k = 1 + clamp(L - 0.1, 0, 1.4) * 3.2
-      spot.timing.position.set(g.striker.x + 0.5, 0.03, HITZ)
+      spot.timing.position.set(g.arrive.x, 0.03, HITZ)
       spot.timing.scale.set(k, k, 1)
       spot.core.position.copy(spot.timing.position)
-      spot.timing.material.color.set(L < 0.2 ? 0x4cf08a : 0xf7c948)
+      spot.timing.material.color.set(L < 0.2 ? 0x4cf08a : 0xf7c948).multiplyScalar(1.7)
     }
     spot.mark.visible = me || bm
     if (me) {
@@ -1077,7 +1096,12 @@ const update = (dt: number) => {
       if (f === g.holder) return
       if (f.job === 'chase') {
         const near2 = Math.hypot(g.p.x - f.x, g.p.z - f.z) < 3 && g.p.y < 2.4 && !g.thrown && !g.back
-        goTo(f, near2 ? g.p.x : f.toX, near2 ? g.p.z : f.toZ, g.thrown || g.back ? 0 : f.speed, dt)
+        // When you are fielding, the stick runs the nearest fielder. The camera looks the other way, so x is mirrored.
+        if (bm && !g.thrown && !g.back && Math.hypot(I.x, I.y) > 0.2) {
+          const v = f.speed * 1.12
+          goTo(f, f.x - I.x * 2, f.z + I.y * 2, v, dt)
+        } else
+          goTo(f, near2 ? g.p.x : f.toX, near2 ? g.p.z : f.toZ, g.thrown || g.back ? 0 : f.speed * (bm ? 0.9 : 1), dt)
       } else if (f.job === 'back') goTo(f, lerp(f.homeX, g.p.x, 0.5), lerp(f.homeZ, g.p.z, 0.5), f.speed * 0.7, dt)
       else if (f.job === 'keepEnd') {
         if (goTo(f, 0.5, END + 0.5, f.speed, dt) < 0.3) f.face(g.p.x, g.p.z)
@@ -1107,6 +1131,9 @@ const update = (dt: number) => {
   }
   if (g.phase !== 'flight') spot.timing.visible = spot.core.visible = false
   if (g.phase === 'dead') spot.fall.visible = false
+  const runner = bm && g.phase === 'live' && !g.ended ? g.fielders.find((f) => f.job === 'chase') : undefined
+  spot.runner.visible = !!runner
+  if (runner) spot.runner.position.set(runner.x, 0.03, runner.z)
   everyone().forEach((p) => p.update(dt))
   const b = g.inPlay ? g.p : { x: B.x - 0.25, y: 1, z: B.z }
   spot.ball.position.set(b.x, b.y, b.z)

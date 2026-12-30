@@ -8,9 +8,24 @@ const TXT = {
   badminton: ['ব্যাডমিন্টন', 'Badminton'],
   cricket: ['শর্ট পিচ ক্রিকেট', 'Short pitch cricket'],
   football: ['শর্ট বার ফুটবল', 'Short bar football'],
-  badmintonD: ['গলির কোর্টে একা বনাম একা', 'One on one in the lane'],
-  cricketD: ['ছক্কা মারলেই আউট', 'Hit a six and you are out'],
-  footballD: ['ছোট বার, কিপার হাত লাগাতে পারবে না', 'Small bars, no hands for the keeper'],
+  badmintonS: ['ব্যাডমিন্টন', 'Badminton'],
+  cricketS: ['ক্রিকেট', 'Cricket'],
+  footballS: ['ফুটবল', 'Football'],
+  badmintonTip: [
+    'দৌড়ে নীল বৃত্তে যাও, সবুজ হলে মারো। দিক চেপে নিশানা করো।',
+    'Run to the blue ring and hit when it turns green. Hold a direction to aim.',
+  ],
+  cricketTip: [
+    'সরে বলের লাইনে যাও, বৃত্ত মিললে মারো। ছক্কা মানেই আউট!',
+    'Move in line with the ball and hit as the rings meet. A six is out!',
+  ],
+  footballTip: [
+    'কাছে গিয়ে শট নাও। কিপার হাত লাগাতে পারে না!',
+    'Get close before you shoot. Keepers cannot use their hands!',
+  ],
+  chooseSport: ['খেলা বেছে নাও', 'Choose a sport'],
+  soundIsOn: ['শব্দ চালু', 'Sound on'],
+  soundIsOff: ['শব্দ বন্ধ', 'Sound off'],
   play: ['খেলা শুরু', 'Start match'],
   back: ['ফিরে যাও', 'Back'],
   settings: ['সেটিংস', 'Settings'],
@@ -37,7 +52,6 @@ const TXT = {
   lang: ['ভাষা', 'Language'],
   sound: ['শব্দ', 'Sound'],
   gfx: ['গ্রাফিক্স', 'Graphics'],
-  assist: ['নিজে থেকে শাটলের দিকে যাওয়া', 'Move to the shuttle for me'],
   full: ['ফুল স্ক্রিন', 'Full screen'],
   on: ['চালু', 'On'],
   off: ['বন্ধ', 'Off'],
@@ -78,6 +92,8 @@ const TXT = {
   theirPt: ['ওদের পয়েন্ট', 'Their point'],
   gamePt: ['গেম পয়েন্ট', 'Game point'],
   early: ['একটু আগে', 'Too early'],
+  sweet: ['একদম মাঝখানে!', 'Sweet hit!'],
+  moveOver: ['বলের লাইনে সরে যাও', 'Move across to the ball'],
   rally: ['শটের র‍্যালি', 'shot rally'],
   // cricket
   defend: ['ঠেকাও', 'Block'],
@@ -162,7 +178,10 @@ export const t = (key: TextKey) => TXT[key][save.lang === 'bn' ? 0 : 1]
 
 export const HOW: Record<SportId, [bn: string, en: string][]> = {
   badminton: [
-    ['নীল বৃত্ত দেখায় শাটল কোথায় পড়বে। সেখানে যাও।', 'The blue ring shows where the shuttle will land. Get there.'],
+    [
+      'নীল বৃত্তে শাটল পড়বে। দৌড়ে সেখানে যাও, খেলোয়াড় নিজে থেকে নড়বে না।',
+      'The blue ring shows where the shuttle will land. Run there yourself.',
+    ],
     ['শাটল কাছে এলে শট চাপো। দিক চেপে রাখলে সেদিকে যাবে।', 'Press a shot as it reaches you. Hold a direction to aim.'],
     [
       'উঁচু শাটলে স্ম্যাশ, নেটের কাছে ফেলতে ড্রপ, নাগালের বাইরে ডাইভ।',
@@ -171,16 +190,16 @@ export const HOW: Record<SportId, [bn: string, en: string][]> = {
   ],
   cricket: [
     [
-      'বৃত্তটা ছোট হয়ে ব্যাটে মিললেই শট চাপো। দিক চেপে রাখলে সেদিকে যাবে।',
-      'Press a shot as the shrinking ring closes on the bat. Hold a direction to place it.',
+      'ডানে বা বাঁয়ে সরে বলের লাইনে যাও। বৃত্ত মিললেই শট চাপো। দিক চেপে রাখলে সেদিকে যাবে।',
+      'Move across to the line of the ball. Press a shot as the rings meet. Hold a direction to place it.',
     ],
     [
       '১, ২, ৩ রান দৌড়ে নিতে হবে। মাটিতে গড়িয়ে সীমানা পেরোলে চার, উড়ে পেরোলে আউট।',
       'Run your 1s, 2s and 3s. Over the rope on the ground is four. On the full, you are out.',
     ],
     [
-      'বোলিংয়ে জায়গা ঠিক করো, বল বেছে নাও, মিটার সবুজে এলে ছাড়ো।',
-      'When bowling, aim the spot, pick a ball, and release in the green.',
+      'বোলিংয়ে জায়গা ঠিক করো, বল বেছে নাও, মিটার সবুজে এলে ছাড়ো। হলুদ বৃত্তের ফিল্ডারকে তুমিই দৌড়াও।',
+      'When bowling, aim the spot, pick a ball, and release in the green. Then run the fielder with the gold ring.',
     ],
   ],
   football: [

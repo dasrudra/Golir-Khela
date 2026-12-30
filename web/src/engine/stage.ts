@@ -21,6 +21,11 @@ const streets: Street[] = []
 const eye = new THREE.Vector3()
 const aim = new THREE.Vector3()
 let jump = true
+let shaking = 0
+/** A short camera shake, for the biggest hits. */
+export const shake = (strength: number) => {
+  shaking = Math.max(shaking, strength)
+}
 
 /** Light colours were chosen by eye as raw values, so skip the usual sRGB conversion for them. */
 export const raw = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace)
@@ -80,6 +85,11 @@ export const look = (from: Triple, at: Triple, dt: number, rate = 5) => {
   eye.lerp(new THREE.Vector3(...from), k)
   aim.lerp(new THREE.Vector3(...at), k)
   stage.camera.position.copy(eye)
+  if (shaking > 0.001) {
+    stage.camera.position.x += Math.sin(stage.time * 71) * shaking
+    stage.camera.position.y += Math.sin(stage.time * 93) * shaking
+    shaking *= 1 - ease(dt, 9)
+  }
   stage.camera.lookAt(aim)
 }
 
