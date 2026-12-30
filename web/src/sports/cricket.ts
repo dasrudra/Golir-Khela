@@ -16,8 +16,11 @@ import type { Look, MatchConfig, Sport } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
-import { buildStreet } from '../engine/street'
+import { smooth } from '../engine/smooth'
+import { cheer, look, raw, setZoom, shake, showStreet, stage, watch } from '../engine/stage'
+import { buildStreet, teaPeople, walkers } from '../engine/street'
+import type { StreetOptions } from '../engine/street'
+import { soil } from '../engine/textures'
 
 import type { Spectator } from '../engine/crowd'
 const R = 27,
@@ -134,6 +137,32 @@ let spot!: ReturnType<typeof build>
 let built = false
 
 const toRad = (o: number) => (o * Math.PI) / 180
+/** A para field: mown stripes, worn patches and more dust near the pitch. */
+const field = () => {
+  const size = 1536
+  const map = soil('#4f6a38', size, size, 0.75)
+  const g = (map.image as HTMLCanvasElement).getContext('2d')
+  if (!g) return map
+  for (let i = 0; i < 14; i++) {
+    g.fillStyle = i % 2 ? 'rgba(255,255,200,.035)' : 'rgba(0,20,0,.07)'
+    g.fillRect((i * size) / 14, 0, size / 14, size)
+  }
+  const dust = (x: number, y: number, r: number, strength: number) => {
+    const soft = g.createRadialGradient(x, y, 0, x, y, r)
+    soft.addColorStop(0, `rgba(158,128,88,${strength})`)
+    soft.addColorStop(1, 'rgba(158,128,88,0)')
+    g.fillStyle = soft
+    g.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  const mid = size / 2
+  for (const k of [-1, 0, 1]) dust(mid, mid + k * 170, 210, 0.5)
+  for (let i = 0; i < 26; i++) dust(rnd(size), rnd(size), rnd(40, 130), rnd(0.1, 0.35))
+  map.needsUpdate = true
+  return map
+}
+/** Where the tea stalls stand around the ground. */
+const TEA_ANGLES = [2.76, -2.02]
+
 const build = () => {
   const n = stage.low ? 0.5 : 0.8,
     pl: [number, number][] = []
@@ -142,43 +171,72 @@ const build = () => {
     pl.push([Math.sin(a) * (R + 1.4), Math.cos(a) * (R + 1.4)])
   }
   const ppl: Spectator[] = []
-  const c = Math.round(230 * n)
-  for (let i = 0; i < c; i++) {
-    const a = ((i + rnd(0.8)) / c) * TAU,
-      row = i % 3
-    if (Math.abs(((a + Math.PI) % TAU) - Math.PI) < 0.16) continue
-    const r = R + 1.7 + row * 0.8
-    ppl.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, facing: a + Math.PI, height: row * 0.28, sit: row === 0 })
+  const count = Math.round(125 * n)
+  /** Angles that the tea stalls and rickshaws need for themselves. */
+  const taken = [...TEA_ANGLES, -2.36, 2.24]
+  for (let i = 0; i < count; i++) {
+    const a = ((i + rnd(0.8)) / count) * TAU,
+      sit = i % 5 < 2,
+      r = R + (sit ? 1.75 : rnd(2.5, 3.6))
+    // Nobody stands right behind the camera or in front of a stall.
+    const near = (b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
+    if (near(0) < 0.16 || taken.some((b) => near(b) < 0.11)) continue
+    ppl.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, facing: a + Math.PI, height: sit ? 0.42 : 0, sit })
   }
+  /* brick walls to sit on, in short pieces that follow the circle */
+  const walls: StreetOptions['props'] = []
+  for (let i = 0; i < 40; i++) {
+    const a = ((i + 0.1) / 40) * TAU,
+      c = ((i + 0.9) / 40) * TAU,
+      r = R + 1.85
+    if ([a, c].some((u) => taken.some((b) => Math.abs(Math.atan2(Math.sin(u - b), Math.cos(u - b))) < 0.13))) continue
+    walls.push(['wall', Math.sin(a) * r, Math.cos(a) * r, Math.sin(c) * r, Math.cos(c) * r])
+  }
+  const stalls = TEA_ANGLES.map((a) => [Math.sin(a) * (R + 3), Math.cos(a) * (R + 3), a + Math.PI] as const)
   const street = buildStreet({
     shape: { kind: 'round', radius: R },
-    gap: 4,
-    fog: 0.009,
+    gap: 5,
+    fog: 0.0085,
     poleH: 8,
-    glow: 7,
-    bulb: 0.7,
+    glow: 6.5,
     reach: 66,
     lamps: pl.map(([x, z]) => ({ x, z, tx: x * 0.12, tz: z * 0.12 })),
-    lamp: 11,
-    fill: 0.9,
-    dirt: '#4d4f38',
+    lamp: 13,
+    fill: 1.15,
+    dirt: '#4a4436',
     poles: pl,
-    people: ppl,
+    people: [
+      ...ppl,
+      ...stalls.flatMap((stall) => teaPeople(...stall)),
+      ...walkers([
+        [-20, -24.5, 0, -31.6],
+        [28, -15, 31, 6],
+        [-31.5, 2, -27, 17],
+      ]),
+    ],
+    traffic: [{ from: [-31.4, -4], to: [-25, -19.5] }],
     props: [
-      ['tea', 11, -28.6, -0.36],
-      ['pitha', -13, -27.4, 0.4],
-      ['rickshaw', -21, -21, 1],
-      ['rickshaw', 23, -18, 2],
-      ['tree', -29, -8],
-      ['tree', 28.6, 6],
-      ['tree', 6, -30.6],
+      ...stalls.map((stall): StreetOptions['props'][number] => ['tea', ...stall]),
+      ...walls,
+      ['pitha', -13, -27.6, 0.4],
+      ['rickshaw', 23, -18.5, 2],
+      ['tree', -31, -9],
+      ['tree', 30.5, 6],
+      ['tree', 7, -32],
       ['dog', 9, 24, 1],
     ],
-    sign: { text: 'শর্ট পিচ ক্রিকেট', back: '#0d6d6a', front: '#fff1cf', width: 10, x: 0, y: 4.4, z: -30 },
+    sign: { text: 'খেলা হবে! শর্ট পিচ ক্রিকেট', back: '#0c4f4c', front: '#ffe9c0', width: 11, x: 0, y: 4.6, z: -30.6 },
   })
   const s = street.scene,
     b = new Batch()
-  b.box(0xb08a5e, 2.3, 0.012, END * 2 + 2.4, 0, 0.004, 0)
+  const strip = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.4, END * 2 + 2.6),
+    new THREE.MeshLambertMaterial({ map: soil('#b08f66', 256, 1536, 0.8) }),
+  )
+  strip.rotation.x = -Math.PI / 2
+  strip.position.y = 0.01
+  strip.receiveShadow = true
+  s.add(strip)
   paintLines(
     b,
     [
@@ -205,15 +263,12 @@ const build = () => {
   const m = b.mesh()
   m.receiveShadow = true
   s.add(m)
-  const grass = new THREE.Mesh(
-    new THREE.CircleGeometry(R, 64),
-    new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4d6b3c), transparent: true, opacity: 0.55 }),
-  )
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshLambertMaterial({ map: field() }))
   grass.rotation.x = -Math.PI / 2
-  grass.position.y = 0.003
+  grass.position.y = 0
   grass.receiveShadow = true
   s.add(grass)
-  m.position.y = 0.004
+  m.position.y = 0.012
   const stumps = [END, -END].map((z) => {
     const q = new THREE.Group()
     q.position.z = z
@@ -234,7 +289,7 @@ const build = () => {
     new THREE.MeshLambertMaterial({ color: 0xf5f0dc, emissive: raw(0x77725c) }),
   )
   ball.castShadow = true
-  s.add(ball)
+  s.add(smooth(ball))
   return {
     street,
     stumps,
@@ -1137,6 +1192,7 @@ const update = (dt: number) => {
   everyone().forEach((p) => p.update(dt))
   const b = g.inPlay ? g.p : { x: B.x - 0.25, y: 1, z: B.z }
   spot.ball.position.set(b.x, b.y, b.z)
+  watch(b.x, b.z)
   spot.trail.push(b, g.inPlay && Math.hypot(g.v.x, g.v.y, g.v.z) > 5 && !g.holder)
 }
 const camera = (dt: number) => {

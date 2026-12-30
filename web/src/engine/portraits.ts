@@ -67,6 +67,7 @@ export const portrait = ({ look, kit, tint }: Shot): string => {
   }
   studio.setSize(width, height, false)
   studio.render(scene, camera)
+  person.remove()
   const picture = studio.domElement.toDataURL('image/jpeg', 0.9)
   album.set(key, picture)
   return picture

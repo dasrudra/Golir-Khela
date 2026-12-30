@@ -1,4 +1,4 @@
-# Golir Khela (গলির খেলা)
+# Khela Hobe (খেলা হবে)
 
 A 3D browser game about the street sports of Bangladesh, set in a neighbourhood lane on a foggy winter night. Playable on a computer or a phone, in Bangla and English.
 

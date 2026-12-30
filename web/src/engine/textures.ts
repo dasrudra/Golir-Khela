@@ -33,6 +33,42 @@ export const glowTex = () =>
     g.fillStyle = r
     g.fillRect(0, 0, w, w)
   }))
+/** Bare earth: soft patches, grit and small footprints. `rough` runs from 0 to 1. */
+export const soil = (base: string, w: number, h: number, rough = 0.6) =>
+  canvasTex(w, h, (g) => {
+    g.fillStyle = base
+    g.fillRect(0, 0, w, h)
+    const area = (w * h) / (1024 * 1024)
+    for (let i = 0; i < 90 * area; i++) {
+      const x = rnd(w),
+        y = rnd(h),
+        r = rnd(40, 190),
+        tone = pick(['38,24,14', '38,24,14', '255,226,180'])
+      // A patch that crosses an edge comes back on the other side, so tiles join without a seam.
+      for (const dx of [-w, 0, w])
+        for (const dy of [-h, 0, h]) {
+          const px = x + dx,
+            py = y + dy
+          if (px + r < 0 || px - r > w || py + r < 0 || py - r > h) continue
+          const soft = g.createRadialGradient(px, py, 0, px, py, r)
+          soft.addColorStop(0, `rgba(${tone},${0.17 * rough})`)
+          soft.addColorStop(1, `rgba(${tone},0)`)
+          g.fillStyle = soft
+          g.fillRect(px - r, py - r, r * 2, r * 2)
+        }
+    }
+    for (let i = 0; i < 9000 * area; i++) {
+      g.fillStyle = pick(['rgba(30,18,10,.2)', 'rgba(255,232,196,.13)', 'rgba(60,42,26,.22)'])
+      const size = rnd(1, 3.2)
+      g.fillRect(rnd(w), rnd(h), size, size * rnd(0.5, 1))
+    }
+    for (let i = 0; i < 260 * area; i++) {
+      g.fillStyle = `rgba(40,25,14,${rnd(0.05, 0.16) * rough})`
+      g.beginPath()
+      g.ellipse(rnd(w), rnd(h), rnd(4, 9), rnd(2, 4), rnd(TAU), 0, TAU)
+      g.fill()
+    }
+  })
 /** Light that fades towards the ground. */
 export const beamTex = () =>
   (beamSheet ??= canvasTex(4, 128, (g, w, h) => {
@@ -237,7 +273,7 @@ export const shopSheet = () =>
         g.fillStyle = fg
         g.textAlign = 'center'
         g.textBaseline = 'middle'
-        g.font = '700 68px "Hind Siliguri", sans-serif'
+        g.font = '700 68px "Anek Bangla", sans-serif'
         g.fillText(s, 512, y + 68, 940)
       })
       for (let i = 0; i < 6; i++) {
@@ -280,7 +316,7 @@ export const shopSheet = () =>
     }
     const t = canvasTex(1024, 2048, draw)
     t.anisotropy = 8
-    redrawWithFont(t, '700 40px "Hind Siliguri"', shopText, draw)
+    redrawWithFont(t, '700 40px "Anek Bangla"', shopText, draw)
     return t
   })())
 /** A flat panel showing one part of a texture. */
@@ -352,7 +388,7 @@ export const sign = (bn: string, bg: string, fg: string) => {
     g.fillStyle = fg
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.font = `${h * 0.46}px Galada, "Hind Siliguri", sans-serif`
+    g.font = `${h * 0.46}px Galada, "Anek Bangla", sans-serif`
     g.fillText(bn, w / 2, h / 2 + 4, w - 60)
   }
   const t = canvasTex(1024, 160, draw)

@@ -13,9 +13,10 @@ import type { Look, MatchConfig, Sport, Stats } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
-import { buildStreet, rowsOfPeople } from '../engine/street'
-import { canvasTex, glow } from '../engine/textures'
+import { smooth } from '../engine/smooth'
+import { cheer, look, raw, setZoom, shake, showStreet, stage, watch } from '../engine/stage'
+import { buildStreet, rowsOfPeople, teaPeople, walkers } from '../engine/street'
+import { canvasTex, glow, soil } from '../engine/textures'
 
 /** Half court width and length, net height, short service line, gravity and air drag of the shuttle. */
 const HW = 2.59,
@@ -163,54 +164,95 @@ export const solve = (p: Vec3, tx: number, tz: number, angles: number[]): Vec3 =
   return best ?? { x: ux * 8, y: 9, z: uz * 8 }
 }
 
+/** Tea stalls: x, z and the way they face. */
+const TEA_LEFT = [-6.5, -4.6, 1.57] as const,
+  TEA_RIGHT = [6.55, 1.3, -1.57] as const
+
 const build = () => {
-  const n = stage.low ? 0.55 : 1
+  const n = stage.low ? 0.6 : 1
   const street = buildStreet({
     shape: { kind: 'lane', halfX: 4.4, halfZ: 8.6 },
-    gap: 1.6,
-    fog: 0.024,
-    poleH: 4.2,
-    glow: 3.4,
-    bulb: 0.5,
-    reach: 17,
+    gap: 3.4,
+    fog: 0.021,
+    poleH: 3.7,
+    glow: 3,
+    reach: 21,
     lamps: [
-      { x: -3.7, z: -0.8, tx: 0.6, tz: 1.6 },
-      { x: 3.7, z: -0.8, tx: -0.6, tz: 1.6 },
+      { x: -3.75, z: -0.4, tx: 0.7, tz: 0 },
+      { x: 3.75, z: -0.4, tx: -0.7, tz: 0 },
+      // Light from the road, so the far end and the people there can be seen.
+      { x: 0, z: -7.6, tx: 0, tz: -11.5 },
     ],
-    lamp: 5,
+    lamp: 7,
     fill: 0.8,
-    dirt: '#5d4c3d',
+    dirt: '#4a3d33',
     poles: [
-      [-3.9, -0.8],
-      [3.9, -0.8],
-      [-4.2, -8],
-      [4.2, -8],
+      [-3.95, -0.4],
+      [3.95, -0.4],
+    ],
+    road: -12.6,
+    traffic: [
+      { from: [-19, -12.9], to: [19, -12.9] },
+      { from: [22, -11.7], to: [-22, -11.7] },
     ],
     props: [
-      ['tea', -5.7, -4.3, 1.57],
-      ['pitha', 5.4, 2.4, -1.57],
-      ['rickshaw', 5.8, -6.4, -0.5],
-      ['tree', -6.8, -12.4],
-      ['dog', -4.7, 4.4, 0.5],
+      ['tea', ...TEA_LEFT],
+      ['tea', ...TEA_RIGHT],
+      ['pitha', 5.9, -3.6, -1.57],
+      ['rickshaw', 6.3, 6.2, -0.35],
+      ['tree', -8.2, -13.6],
+      ['wall', -5.35, -1.1, -5.35, 7.6],
+      ['wall', 5.35, -2.3, 5.35, -7.4],
+      ['chair', -2.7, -9.3, 0.1],
+      ['chair', -1.5, -9.4, -0.1],
+      ['chair', 1.2, -9.3, 0.05],
+      ['chair', 2.5, -9.4, -0.2],
+      ['dog', -4.55, 5.4, 0.5],
     ],
-    sign: { text: 'শীতকালীন পাড়া কাপ', back: '#b3203c', front: '#fff1cf', width: 6.4, x: 0, y: 3.6, z: -10.6 },
-    art: [6.12, 2.2, -1.6, -1.57],
-    people: rowsOfPeople(
-      [
-        { from: [-4.9, -2.6], to: [-4.9, 3.4], facing: 1.57, sit: true },
-        { from: [-5.5, -2.6], to: [-5.5, 6], facing: 1.57, height: 0.32 },
-        { from: [4.9, -4.8], to: [4.9, 1], facing: -1.57, sit: true },
-        { from: [5.5, -4.6], to: [5.5, 1.4], facing: -1.57, height: 0.32 },
-        { from: [-3.6, -9.4], to: [3.6, -9.4], facing: 0 },
-        { from: [-3.2, -10], to: [3.2, -10], facing: 0, height: 0.3 },
-        { from: [4.8, 3.6], to: [4.8, 6.5], facing: -1.57 },
-      ],
-      n,
-    ),
+    sign: {
+      text: 'খেলা হবে! শীতকালীন পাড়া কাপ',
+      back: '#8f1d32',
+      front: '#ffe9c0',
+      width: 6.6,
+      x: 0,
+      y: 3.5,
+      z: -10.4,
+    },
+    art: [7.56, 2.2, 6.6, -1.57],
+    people: [
+      ...rowsOfPeople(
+        [
+          { from: [-5.3, -0.7], to: [-5.3, 7.2], facing: 1.57, sit: true, every: 1.05 },
+          { from: [-6.2, 0.4], to: [-6.2, 6.6], facing: 1.57, every: 1.7 },
+          { from: [5.3, -2.7], to: [5.3, -7], facing: -1.57, sit: true, every: 1 },
+          { from: [6.1, -5], to: [6.1, -8.4], facing: -1.4, every: 1.2 },
+          { from: [5.1, 4.9], to: [6.2, 5.1], facing: -1.9, every: 0.7 },
+          { from: [-3.9, -9.9], to: [3.9, -9.9], facing: 0, every: 0.95 },
+        ],
+        n,
+      ),
+      ...[-2.7, -1.5, 1.2, 2.5].map((x) => ({ x, z: -9.3, facing: 0, height: 0.42, sit: true })),
+      ...teaPeople(...TEA_LEFT),
+      ...teaPeople(...TEA_RIGHT),
+      ...walkers([
+        [-7.1, -10.5, -6.9, 9],
+        [7, -10.5, 7.1, -3],
+        [-20, -13.8, 20, -13.8],
+        [20, -14.4, -20, -14.4],
+        [-20, -11.2, 20, -11.1],
+      ]),
+    ],
   })
   const s = street.scene,
     b = new Batch()
-  b.box(0xa07a55, 6.9, 0.01, 14.6, 0, 0.002, 0)
+  const court = new THREE.Mesh(
+    new THREE.PlaneGeometry(7.1, 14.8),
+    new THREE.MeshLambertMaterial({ map: soil('#a98560', 768, 1536) }),
+  )
+  court.rotation.x = -Math.PI / 2
+  court.position.y = 0.004
+  court.receiveShadow = true
+  s.add(court)
   paintLines(b, [
     [-3.05, -HL, 3.05, -HL],
     [-3.05, HL, 3.05, HL],
@@ -261,7 +303,7 @@ const build = () => {
   sk.castShadow = true
   shuttle.add(sk, cork)
   shuttle.scale.setScalar(1.45)
-  s.add(shuttle)
+  s.add(smooth(shuttle))
   const flash = glow(0xfff0c0, 1, 0, -5, 0, 0)
   s.add(flash)
   return {
@@ -408,6 +450,7 @@ const launch = (p: Player, wanted: Shot) => {
     }
   }
   fire(p, v, kind)
+  rivalOf(p).hop()
   impact(p, kind, good)
 }
 /** Everything you see and feel when a shot is struck. */
@@ -632,7 +675,7 @@ const update = (dt: number) => {
     }
     if (p.skill === null) human(p, dt)
     else if (g.phase !== 'serve') ai(p, dt)
-    if (p.down <= 0) p.want = p.side > 0 ? Math.PI - p.vx * 0.14 : p.vx * 0.14
+    if (p.down <= 0) p.want = p.side > 0 ? Math.PI - p.vx * 0.05 : p.vx * 0.05
     p.jump = Math.max(0, p.jump - dt)
     p.y = p.jump > 0 ? Math.sin((p.jump / 0.34) * Math.PI) * 0.42 : 0
     if (p.swing) {
@@ -701,6 +744,7 @@ const update = (dt: number) => {
   const s = spot.shuttle,
     sp = Math.hypot(g.v.x, g.v.y, g.v.z)
   s.position.set(g.p.x, g.p.y, g.p.z)
+  watch(g.p.x, g.p.z)
   if (g.phase === 'rally' && sp > 0.3)
     s.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(g.v.x / sp, g.v.y / sp, g.v.z / sp))
   else s.rotation.set(0, 0, g.phase === 'serve' ? 0 : 1.4)
@@ -725,13 +769,13 @@ const update = (dt: number) => {
 const camera = (dt: number) => {
   const p = g.players[0],
     tall = stage.camera.aspect < 0.8,
-    high = clamp(g.p.y - 3.2, 0, 4)
-  setZoom(47, 40)
+    high = clamp(g.p.y - 2.8, 0, 5)
+  setZoom(48, 40)
   look(
-    [p.x * 0.55, (tall ? 4.6 : 3.45) + high * 0.22, (tall ? 8.8 : 6.9) + p.z * 0.78 + high * 0.25],
-    [p.x * 0.4 + g.p.x * 0.08, (tall ? 0.5 : 0.95) + high * 0.2, p.z * 0.5 - 2.7],
+    [p.x * 0.5, (tall ? 5.4 : 4.5) + high * 0.26, (tall ? 9.4 : 7.6) + p.z * 0.74 + high * 0.32],
+    [p.x * 0.38 + g.p.x * 0.1, (tall ? 0.2 : 0.5) + high * 0.2, p.z * 0.5 - 2.9],
     dt,
-    4.5,
+    4,
   )
 }
 

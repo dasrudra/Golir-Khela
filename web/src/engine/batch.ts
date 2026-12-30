@@ -73,8 +73,8 @@ export class Batch {
   ) {
     return this.add(new THREE.CylinderGeometry(a, b, h, seg), c, x, y, z, ry, rx, rz)
   }
-  ball(c: number, r: number, x: number, y: number, z: number, s?: THREE.Vector3) {
-    return this.add(new THREE.SphereGeometry(r, 10, 8), c, x, y, z, 0, 0, 0, s)
+  ball(c: number, r: number, x: number, y: number, z: number, s?: THREE.Vector3, seg = 10) {
+    return this.add(new THREE.SphereGeometry(r, seg, Math.ceil(seg * 0.75)), c, x, y, z, 0, 0, 0, s)
   }
   /** Later shapes are placed around this spot. */
   at(x: number, z: number, ry: number) {

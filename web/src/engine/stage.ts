@@ -9,14 +9,16 @@ type Triple = [x: number, y: number, z: number]
 
 export const stage = {
   renderer: null as unknown as THREE.WebGLRenderer,
-  camera: new THREE.PerspectiveCamera(50, 1, 0.1, 260),
+  camera: new THREE.PerspectiveCamera(50, 1, 0.4, 260),
   /** Fewer people and no glow pass: phones and the Fast setting. */
   low: false,
-  /** Set when the Auto setting notices the game running slowly. */
-  slow: false,
+  /** 0 is full sharpness. The Auto setting raises it, step by step, when the game runs slowly. */
+  level: 0,
   street: null as Street | null,
   time: 0,
 }
+/** Picture size at each level. Shadows and lights stay, because they matter more than the last bit of sharpness. */
+const SHARPNESS = [1, 0.82, 0.68, 0.55]
 const streets: Street[] = []
 const eye = new THREE.Vector3()
 const aim = new THREE.Vector3()
@@ -30,8 +32,12 @@ export const shake = (strength: number) => {
 /** Light colours were chosen by eye as raw values, so skip the usual sRGB conversion for them. */
 export const raw = (hex: number) => new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace)
 
+/** Phones and the Fast setting use the simpler picture. */
+const plain = () => save.gfx === 'fast' || (save.gfx === 'auto' && matchMedia('(pointer: coarse)').matches)
+
 export const initStage = (canvas: HTMLCanvasElement) => {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  // The glow pass smooths edges itself, so the browser need not do it a second time.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: plain(), powerPreference: 'high-performance' })
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.05
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -41,11 +47,12 @@ export const initStage = (canvas: HTMLCanvasElement) => {
 }
 export const applyQuality = () => {
   const { renderer } = stage
-  const phone = matchMedia('(pointer: coarse)').matches
   const fast = save.gfx === 'fast'
-  stage.low = fast || (save.gfx === 'auto' && (phone || stage.slow))
-  renderer.shadowMap.enabled = !fast && !(save.gfx === 'auto' && stage.slow)
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, fast ? 1 : stage.low ? 1.4 : 2))
+  stage.low = plain()
+  if (save.gfx !== 'auto') stage.level = 0
+  renderer.shadowMap.enabled = !fast
+  const sharp = Math.min(devicePixelRatio || 1, fast ? 1 : stage.low ? 1.4 : 1.75)
+  renderer.setPixelRatio(sharp * SHARPNESS[stage.level])
   for (const street of streets)
     street.scene.traverse((o) => {
       if (o instanceof THREE.Mesh) for (const m of [o.material].flat() as THREE.Material[]) m.needsUpdate = true
@@ -67,6 +74,14 @@ export const showStreet = (street: Street) => {
 export const cutCamera = () => {
   jump = true
 }
+/** Makes the picture a little smaller. Returns false when it cannot get any smaller. */
+export const lowerSharpness = () => {
+  if (stage.level >= SHARPNESS.length - 1) return false
+  stage.level++
+  applyQuality()
+  return true
+}
+export const watch = (x: number, z: number) => stage.street?.crowd.watch(x, z)
 export const cheer = (level: number) => stage.street?.crowd.cheer(level)
 
 /** Zoom that keeps `width` degrees in view on tall phones as well as wide screens. */
@@ -97,13 +112,7 @@ export const drawFrame = (dt: number) => {
   const { street, renderer, camera } = stage
   if (!street) return
   stage.time += dt
-  street.crowd.update(dt, stage.time)
-  street.fairy.opacity = 0.75 + Math.sin(stage.time * 2.4) * 0.25
-  for (const bank of street.fogBanks) {
-    bank.angle += dt * 0.012
-    bank.sprite.position.x = Math.sin(bank.angle) * bank.radius
-    bank.sprite.position.z = Math.cos(bank.angle) * bank.radius
-  }
+  street.tick(dt, stage.time)
   if (stage.low) renderer.render(street.scene, camera)
   else renderWithGlow(renderer, street.scene, camera, stage.time)
 }

@@ -1,11 +1,13 @@
 /** The game loop: runs the chosen sport 60 times a second and draws it once a frame. */
-import { applyQuality, cutCamera, drawFrame, initStage, look, setZoom, stage } from '../engine/stage'
+import { drawBetween, rememberPlaces } from '../engine/smooth'
+import { cutCamera, drawFrame, initStage, look, lowerSharpness, setZoom, stage } from '../engine/stage'
 import { badminton } from '../sports/badminton'
 import { cricket } from '../sports/cricket'
 import { football } from '../sports/football'
 import { hud } from './hud'
 import { clearPresses, pollInput, resetInput } from './input'
 import { live } from './live'
+import { clamp } from './maths'
 import { rivalsFor } from './roster'
 import { save } from './save'
 import { sound } from './sound'
@@ -53,11 +55,13 @@ export const setPaused = (value: boolean) => {
 
 export const step = () => {
   if (!current) return
+  rememberPlaces()
   pollInput()
   SPORTS[current].update(STEP)
   clearPresses()
 }
-export const draw = (dt: number) => {
+/** `part` says how far the clock is between two steps, from 0 to 1. */
+export const draw = (dt: number, part = 1) => {
   if (!current) return
   if (live.playing) SPORTS[current].camera(paused ? 0 : dt)
   else {
@@ -70,15 +74,15 @@ export const draw = (dt: number) => {
       3,
     )
   }
-  drawFrame(paused ? 0 : dt)
+  drawBetween(part, () => drawFrame(paused ? 0 : dt))
 }
-/** On the Auto setting, switch to lighter graphics after about four slow seconds. */
+/** On the Auto setting: below about 48 pictures a second for two seconds, lower the sharpness one step. */
 const watchSpeed = (dt: number) => {
-  if (save.gfx !== 'auto' || stage.slow || !live.playing || paused) return
-  slowFor = dt > 0.03 ? slowFor + dt : Math.max(0, slowFor - dt)
-  if (slowFor < 4) return
-  stage.slow = true
-  applyQuality()
+  if (save.gfx !== 'auto' || !live.playing || paused || dt >= 0.1) return
+  slowFor = clamp(slowFor + (dt > 1 / 48 ? dt : -dt), 0, 2)
+  if (slowFor < 2) return
+  slowFor = 0
+  lowerSharpness()
 }
 const frame = (now: number) => {
   request = requestAnimationFrame(frame)
@@ -93,7 +97,7 @@ const frame = (now: number) => {
     // Too far behind to catch up: drop the lost time instead of freezing.
     if (owed >= STEP) owed = 0
   }
-  draw(dt)
+  draw(dt, owed / STEP)
   watchSpeed(dt)
 }
 export const startLoop = () => {

@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { clamp, ease, lerp, rnd, TAU } from '../game/maths'
 import type { Look } from '../game/types'
+import { smooth, stopSmoothing } from './smooth'
 import { canvasTex } from './textures'
 
 /* Shapes and materials are made once and shared by every player. */
@@ -25,7 +26,7 @@ const numMat = (n: number) =>
         transparent: true,
         depthWrite: false,
         map: canvasTex(128, 128, (g) => {
-          g.font = '700 104px "Hind Siliguri", sans-serif'
+          g.font = '700 104px "Anek Bangla", sans-serif'
           g.textAlign = 'center'
           g.textBaseline = 'middle'
           g.lineWidth = 12
@@ -60,6 +61,8 @@ const REST = {
   lean: 0.04,
   roll: 0,
   tw: 0,
+  /** Hips turned towards the run, while the chest keeps facing the game. */
+  hw: 0,
   hy: 0,
   hz: 0,
   rs: 0.1,
@@ -79,6 +82,51 @@ const REST = {
 const BACKSWING = 0.3
 const JOINTS = Object.keys(REST) as (keyof typeof REST)[]
 
+/** Length of the little hop, in seconds. */
+const HOP = 0.24
+
+/** One material for every joined shape: the colours are stored in the shape itself. */
+const JOINED = new THREE.MeshLambertMaterial({ vertexColors: true })
+/**
+ * Joins the plain shapes of each joint into one. A player drops from about 35 meshes to 12,
+ * which matters when 22 of them cast shadows.
+ */
+const joinParts = (root: THREE.Object3D) => {
+  const joints: THREE.Object3D[] = []
+  root.traverse((o) => {
+    if (o instanceof THREE.Group) joints.push(o)
+  })
+  for (const at of joints) {
+    const parts = at.children.filter(
+      (o): o is THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> =>
+        o instanceof THREE.Mesh &&
+        o.material instanceof THREE.MeshLambertMaterial &&
+        !o.material.transparent &&
+        o.material.side === THREE.FrontSide,
+    )
+    if (parts.length < 2) continue
+    const position: number[] = [],
+      normal: number[] = [],
+      color: number[] = []
+    for (const part of parts) {
+      part.updateMatrix()
+      const g = part.geometry.toNonIndexed().applyMatrix4(part.matrix)
+      const { r, g: green, b } = part.material.color
+      position.push(...g.attributes.position.array)
+      normal.push(...g.attributes.normal.array)
+      for (let i = 0; i < g.attributes.position.count; i++) color.push(r, green, b)
+      at.remove(part)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+    const joined = new THREE.Mesh(g, JOINED)
+    joined.castShadow = true
+    at.add(joined)
+  }
+}
+
 export class Person {
   group = new THREE.Group()
   x = 0
@@ -93,6 +141,14 @@ export class Person {
   stance: Stance = 'idle'
   /** `wait` holds the movement at the end of the backswing until hitNow(). */
   act: { n: Action; t: number; dur: number; wait?: boolean } | null = null
+  /** 1 when running forwards, -1 when backing away. */
+  private gait = 1
+  /** Smoothed push: how hard the player is speeding up or braking, forwards and sideways. */
+  private push = { forward: 0, side: 0 }
+  private lastX = 0
+  private lastZ = 0
+  private clock = rnd(TAU)
+  private hopLeft = 0
   private angles: typeof REST | null = null
   private hip
   private tor
@@ -215,15 +271,19 @@ export class Person {
       o.rotation.y = Math.PI
       tor.add(o)
     }
-    if (L.hair)
-      m(
+    if (L.hair) {
+      const hair = m(
         geo('hair', () => new THREE.SphereGeometry(0.136, 12, 8, 0, TAU, 0, 1.7)),
         0x17110f,
         hd,
         0,
         0.185,
         -0.014,
-      ).rotation.x = -0.42
+      )
+      hair.rotation.x = -0.42
+      // Flat enough to stay under a cap.
+      if (L.cap) hair.scale.setScalar(0.92)
+    }
     if (L.hair === 2) {
       m(sp(0.07), 0x17110f, hd, 0, 0.16, -0.15)
       m(limb(0.04, 0.018, 0.3), 0x17110f, hd, 0, 0.15, -0.17).rotation.x = 0.18
@@ -307,6 +367,8 @@ export class Person {
       cloth.side = THREE.DoubleSide
       k.material = cloth
     }
+    joinParts(this.group)
+    smooth(this.group)
     this.pose(1)
   }
   /** Puts a racket or a bat in the right hand. */
@@ -344,6 +406,7 @@ export class Person {
       add(new THREE.BoxGeometry(0.03, 0.48, 0.03), 0xc4975a, 0, -0.45, -0.028)
       add(new THREE.BoxGeometry(0.107, 0.1, 0.043), color, 0, -0.32, 0)
     }
+    joinParts(g)
     this.item = g
     this.rh.add(g)
     return this
@@ -365,12 +428,38 @@ export class Person {
   face(x: number, z: number) {
     this.want = Math.atan2(x - this.x, z - this.z)
   }
+  /** A small hop as the opponent hits, ready to push off either way. */
+  hop() {
+    this.hopLeft = HOP
+  }
   remove() {
     this.group.removeFromParent()
+    stopSmoothing(this.group)
+    // Joined shapes belong to this player alone.
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material === JOINED) (o.geometry as THREE.BufferGeometry).dispose()
+    })
   }
   update(dt: number) {
     const sp = Math.hypot(this.vx, this.vz)
-    this.phase += sp * dt * 2.7 + dt * 1.6 * (sp < 0.3 ? 1 : 0)
+    this.clock += dt
+    this.hopLeft = Math.max(0, this.hopLeft - dt)
+    const sin = Math.sin(this.yaw),
+      cos = Math.cos(this.yaw),
+      forward = this.vx * sin + this.vz * cos
+    // Backing away reverses the stride. Two limits, so it cannot flicker at the edge.
+    if (this.stance === 'ready') this.gait = forward < -0.9 ? -1 : forward > -0.3 ? 1 : this.gait
+    else this.gait = 1
+    if (dt > 0) {
+      const ax = clamp((this.vx - this.lastX) / dt, -40, 40),
+        az = clamp((this.vz - this.lastZ) / dt, -40, 40),
+        soft = ease(dt, 12)
+      this.push.forward = lerp(this.push.forward, ax * sin + az * cos, soft)
+      this.push.side = lerp(this.push.side, ax * cos - az * sin, soft)
+    }
+    this.lastX = this.vx
+    this.lastZ = this.vz
+    this.phase += this.gait * sp * dt * 2.7 + dt * 1.6 * (sp < 0.3 ? 1 : 0)
     if (this.act) {
       this.act.t += dt
       if (this.act.wait) this.act.t = Math.min(this.act.t, this.act.dur * BACKSWING)
@@ -383,7 +472,8 @@ export class Person {
       this.yaw += d * ease(dt, 13)
     }
     this.pose(ease(dt, this.act ? 32 : 15), sp)
-    this.group.position.set(this.x, this.y, this.z)
+    const hop = Math.sin((this.hopLeft / HOP) * Math.PI) * 0.09
+    this.group.position.set(this.x, this.y + hop, this.z)
     this.group.rotation.y = this.yaw
   }
   /** Works out the target pose from speed, stance and action, then blends towards it by k. */
@@ -407,22 +497,38 @@ export class Person {
     } else t.lean += Math.sin(this.phase) * 0.012
     if (f === 'ready') {
       // Racket up beside the head, other arm out for balance.
-      t.rs = -0.95
-      t.re = -1.75
+      const calm = Math.sin(this.clock * 2.1)
+      t.rs = -0.95 + calm * 0.05
+      t.re = -1.75 + calm * 0.08
       t.rsz = -0.42
-      t.ls = -0.75
+      t.ls = -0.75 - calm * 0.05
       t.lsz = 0.45
       t.le = -0.85
-      // Lean into sideways runs.
-      const side = this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw)
-      t.roll = -side * 0.035
-      t.lean += 0.12
-      if (sp <= 0.3) {
+      // Lean into the push: forwards when setting off, back when braking.
+      t.lean += 0.12 + clamp(this.push.forward * 0.009, -0.16, 0.2)
+      t.roll = clamp(-this.push.side * 0.008, -0.2, 0.2)
+      if (sp > 0.3) {
+        const side = this.vx * Math.cos(this.yaw) - this.vz * Math.sin(this.yaw),
+          ahead = Math.abs(this.vx * Math.sin(this.yaw) + this.vz * Math.cos(this.yaw))
+        t.hw = clamp(Math.atan2(side, ahead + 0.01), -1.15, 1.15) * this.gait * r
+        t.roll -= side * 0.022
+        t.tw = t.hw * 0.22 + s * 0.1 * r
+        t.rs += s * 0.14 * r
+        t.ls += -s * 0.55 * r
+        t.lsz = 0.45 + r * 0.12
+      } else {
+        // On the toes, never quite still.
+        const bounce = Math.sin(this.clock * 6.5)
         t.rl = -0.3
         t.ll = -0.18
-        t.rk = 0.52
-        t.lk = 0.42
-        t.hy = -0.055
+        t.rk = 0.52 - bounce * 0.05
+        t.lk = 0.42 - bounce * 0.05
+        t.hy = -0.055 + bounce * 0.012
+        t.roll += Math.sin(this.clock * 1.3) * 0.025
+      }
+      if (this.hopLeft > 0) {
+        t.rk += 0.25
+        t.lk += 0.25
       }
     }
     if (f === 'bat' && sp <= 0.3) {
@@ -611,8 +717,8 @@ export class Person {
     const j = (this.angles ??= { ...t })
     for (const n of JOINTS) j[n] = lerp(j[n], t[n], k)
     this.hip.position.y = 0.9 + j.hy
-    this.hip.rotation.x = j.hz
-    this.tor.rotation.set(j.lean, j.tw, j.roll)
+    this.hip.rotation.set(j.hz, j.hw, 0, 'YXZ')
+    this.tor.rotation.set(j.lean, j.tw - j.hw, j.roll, 'YXZ')
     this.head.rotation.set(-j.lean * 0.6 - j.hz * 0.7, j.hd, 0)
     this.rs.rotation.set(j.rs, 0, j.rsz)
     this.re.rotation.x = j.re

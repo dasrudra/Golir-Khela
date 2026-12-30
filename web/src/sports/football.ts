@@ -15,9 +15,10 @@ import type { Look, MatchConfig, Sport } from '../game/types'
 import { Batch, paintLines } from '../engine/batch'
 import { ring, trail } from '../engine/markers'
 import { Person } from '../engine/person'
-import { cheer, look, raw, setZoom, shake, showStreet, stage } from '../engine/stage'
-import { buildStreet, rowsOfPeople } from '../engine/street'
-import { canvasTex } from '../engine/textures'
+import { smooth } from '../engine/smooth'
+import { cheer, look, raw, setZoom, shake, showStreet, stage, watch } from '../engine/stage'
+import { buildStreet, rowsOfPeople, teaPeople, walkers } from '../engine/street'
+import { canvasTex, soil } from '../engine/textures'
 
 /** Half pitch width and length, half goal width, goal height and gravity. */
 const HX = 11,
@@ -110,58 +111,94 @@ let running = false
 let spot!: ReturnType<typeof build>
 let built = false
 
+/** Tea stalls: x, z and the way they face. */
+const TEA_LEFT = [-14.4, 2, 1.57] as const,
+  TEA_RIGHT = [14.4, -4.6, -1.57] as const
+
 const build = () => {
-  const n = stage.low ? 0.5 : 0.85
+  const n = stage.low ? 0.55 : 0.9
   const street = buildStreet({
     shape: { kind: 'lane', halfX: HX + 1, halfZ: HZ + 1.5 },
-    gap: 3.2,
-    fog: 0.013,
-    poleH: 6.4,
-    glow: 5.5,
-    bulb: 0.7,
-    reach: 38,
+    gap: 5.2,
+    fog: 0.0125,
+    poleH: 6,
+    glow: 5,
+    reach: 40,
     lamps: [
-      { x: -HX - 1, z: -9, tx: 1, tz: -4 },
-      { x: HX + 1, z: -9, tx: -1, tz: -4 },
-      { x: -HX - 1, z: 9, tx: 2, tz: 5 },
-      { x: HX + 1, z: 9, tx: -2, tz: 5 },
+      { x: -HX - 1, z: -9, tx: 1, tz: -9 },
+      { x: HX + 1, z: 9, tx: -2, tz: 4 },
+      { x: HX + 1, z: -9, tx: -1, tz: -9 },
+      { x: -HX - 1, z: 9, tx: 2, tz: 4 },
     ],
-    lamp: 8,
-    fill: 0.85,
-    dirt: '#5b4c3a',
+    lamp: 12,
+    fill: 0.95,
+    dirt: '#4a3d31',
     poles: [
       [-HX - 1.2, -9],
       [HX + 1.2, -9],
       [-HX - 1.2, 9],
       [HX + 1.2, 9],
     ],
-    props: [
-      ['tea', -14.3, 4, 1.57],
-      ['pitha', 14, -3, -1.57],
-      ['rickshaw', 14.4, 9.5, -0.4],
-      ['tree', -14.5, -20],
-      ['tree', 14.6, -20.4],
-      ['dog', -12.8, -12.6, 1],
+    road: -23,
+    traffic: [
+      { from: [-30, -24.4], to: [30, -24.4] },
+      { from: [30, -23], to: [-30, -23] },
     ],
-    sign: { text: 'শর্ট বার ফুটবল', back: '#b3203c', front: '#fff1cf', width: 9, x: 0, y: 4, z: -22 },
-    art: [14.6, 2.3, 3, -1.57],
-    people: rowsOfPeople(
-      [
-        { from: [-12.4, -14], to: [-12.4, 1], facing: 1.57, sit: true },
-        { from: [-13.1, -15], to: [-13.1, 1], facing: 1.57, height: 0.3 },
-        { from: [-12.4, 7], to: [-12.4, 15], facing: 1.57 },
-        { from: [12.4, -15], to: [12.4, -5], facing: -1.57, sit: true },
-        { from: [13.1, -15], to: [13.1, -5], facing: -1.57, height: 0.3 },
-        { from: [12.4, 0], to: [12.4, 7], facing: -1.57 },
-        { from: [-9, -20.4], to: [9, -20.4], facing: 0 },
-        { from: [-9, -21.1], to: [9, -21.1], facing: 0, height: 0.3 },
-      ],
-      n,
-    ),
+    props: [
+      ['tea', ...TEA_LEFT],
+      ['tea', ...TEA_RIGHT],
+      ['pitha', 13.6, 9.5, -1.57],
+      ['rickshaw', 14.2, 13.5, -0.4],
+      ['tree', -15.6, -22],
+      ['tree', 15.4, -22.4],
+      ['wall', -12.6, -15.4, -12.6, -1.6],
+      ['wall', -12.6, 6, -12.6, 16],
+      ['wall', 12.6, -15.4, 12.6, -8.2],
+      ['wall', 12.6, -1, 12.6, 8],
+      ['wall', -9, -20.3, -2.6, -20.3],
+      ['wall', 2.6, -20.3, 9, -20.3],
+      ['dog', -12, 4.4, 1],
+    ],
+    sign: { text: 'খেলা হবে! শর্ট বার ফুটবল', back: '#8f1d32', front: '#ffe9c0', width: 10, x: 0, y: 4.2, z: -21.6 },
+    art: [16.15, 2.3, 6.5, -1.57],
+    people: [
+      ...rowsOfPeople(
+        [
+          { from: [-12.55, -15], to: [-12.55, -2], facing: 1.57, sit: true, every: 1 },
+          { from: [-13.6, -14], to: [-13.6, -4], facing: 1.57, every: 1.3 },
+          { from: [-12.55, 6.4], to: [-12.55, 15.6], facing: 1.57, sit: true, every: 1.1 },
+          { from: [12.55, -15], to: [12.55, -8.6], facing: -1.57, sit: true, every: 1 },
+          { from: [13.6, -15], to: [13.6, -8.6], facing: -1.57, every: 1.4 },
+          { from: [12.55, -0.6], to: [12.55, 7.6], facing: -1.57, sit: true, every: 1.1 },
+          { from: [-8.6, -20.25], to: [-3, -20.25], facing: 0, sit: true, every: 0.9 },
+          { from: [3, -20.25], to: [8.6, -20.25], facing: 0, sit: true, every: 0.9 },
+          { from: [-9, -21.2], to: [9, -21.2], facing: 0, every: 1.1 },
+        ],
+        n,
+      ),
+      ...teaPeople(...TEA_LEFT),
+      ...teaPeople(...TEA_RIGHT),
+      ...walkers([
+        [-14.9, -17, -14.9, 15],
+        [15, -17, 15, 12],
+        [-28, -25.6, 28, -25.6],
+        [28, -22.3, -28, -22.3],
+      ]),
+    ],
   })
   const s = street.scene,
     b = new Batch()
-  b.box(0x73633f, HX * 2 + 0.6, 0.01, HZ * 2 + 0.6, 0, 0.001, 0)
+  const dirt = soil('#8f7a5a', 1024, 1536, 0.7)
+  dirt.wrapS = dirt.wrapT = THREE.RepeatWrapping
+  dirt.repeat.set(2, 2)
+  const pitch = new THREE.Mesh(
+    new THREE.PlaneGeometry(HX * 2 + 1, HZ * 2 + 1),
+    new THREE.MeshLambertMaterial({ map: dirt }),
+  )
+  pitch.rotation.x = -Math.PI / 2
+  pitch.position.y = 0.004
+  pitch.receiveShadow = true
+  s.add(pitch)
   const ln = [
     [-HX, -HZ, HX, -HZ],
     [-HX, HZ, HX, HZ],
@@ -227,7 +264,7 @@ const build = () => {
     new THREE.MeshLambertMaterial({ map: bt, emissive: raw(0x3a3630) }),
   )
   ball.castShadow = true
-  s.add(ball)
+  s.add(smooth(ball))
   const aim = ring(s, 0x4cf08a, 0.22, 0.08)
   aim.rotation.x = 0
   return {
@@ -1059,6 +1096,7 @@ const update = (dt: number) => {
   const b = g.b,
     m = spot.ball
   m.position.set(b.x, b.y, b.z)
+  watch(b.x, b.z)
   m.rotation.x += g.v.z * dt * 5
   m.rotation.z -= g.v.x * dt * 5
   spot.trail.push(b, !g.owner && Math.hypot(g.v.x, g.v.z) > 11)
