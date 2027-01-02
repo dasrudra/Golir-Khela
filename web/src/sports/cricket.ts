@@ -225,7 +225,7 @@ const build = () => {
       ['tree', 7, -32],
       ['dog', 9, 24, 1],
     ],
-    sign: { text: 'খেলা হবে! শর্ট পিচ ক্রিকেট', back: '#0c4f4c', front: '#ffe9c0', width: 11, x: 0, y: 4.6, z: -30.6 },
+    sign: { text: 'খেলে দেখো! শর্ট পিচ ক্রিকেট', back: '#0c4f4c', front: '#ffe9c0', width: 11, x: 0, y: 4.6, z: -30.6 },
   })
   const s = street.scene,
     b = new Batch()

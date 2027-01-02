@@ -159,7 +159,7 @@ const build = () => {
       ['wall', 2.6, -20.3, 9, -20.3],
       ['dog', -12, 4.4, 1],
     ],
-    sign: { text: 'খেলা হবে! শর্ট বার ফুটবল', back: '#8f1d32', front: '#ffe9c0', width: 10, x: 0, y: 4.2, z: -21.6 },
+    sign: { text: 'খেলে দেখো! শর্ট বার ফুটবল', back: '#8f1d32', front: '#ffe9c0', width: 10, x: 0, y: 4.2, z: -21.6 },
     art: [16.15, 2.3, 6.5, -1.57],
     people: [
       ...rowsOfPeople(

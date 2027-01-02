@@ -1,4 +1,6 @@
-# Khela Hobe: Golir World Cup (খেলা হবে: গলির বিশ্বকাপ)
+# Khele Dekho: Golir World Cup (খেলে দেখো: গলির বিশ্বকাপ)
+
+**[Play it in your browser](https://dasrudra.github.io/Khele-Dekho/)**
 
 A 3D browser game about the street sports of Bangladesh, set in a neighbourhood lane on a foggy winter night. Playable on a computer or a phone, in Bangla and English.
 
@@ -72,7 +74,7 @@ TypeScript, React, Three.js, Tailwind CSS and Vite.
 - [x] Short pitch cricket
 - [x] Short bar football
 - [ ] Automatic tests (Vitest) and GitHub Actions
-- [ ] Live link
+- [x] Live link
 - [ ] Accounts and leaderboard (Python, FastAPI, PostgreSQL)
 - [ ] Online play
 

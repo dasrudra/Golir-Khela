@@ -31,7 +31,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run lint
-      # The game lives at /Golir-Khela/, so it must look for its files beside the page.
+      # The game lives in a folder of the site, so it must look for its files beside the page.
       - run: npm run build -- --base=./
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
