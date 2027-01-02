@@ -274,7 +274,7 @@ export const shopSheet = () =>
         g.fillStyle = fg
         g.textAlign = 'center'
         g.textBaseline = 'middle'
-        g.font = '700 68px "Anek Bangla", sans-serif'
+        g.font = '700 68px "Noto Sans Bengali", sans-serif'
         g.fillText(s, 512, y + 68, 940)
       })
       for (let i = 0; i < 6; i++) {
@@ -317,7 +317,7 @@ export const shopSheet = () =>
     }
     const t = canvasTex(1024, 2048, draw)
     t.anisotropy = 8
-    redrawWithFont(t, '700 40px "Anek Bangla"', shopText, draw)
+    redrawWithFont(t, '700 40px "Noto Sans Bengali"', shopText, draw)
     return t
   })())
 /** A flat panel showing one part of a texture. */
@@ -389,7 +389,7 @@ export const sign = (bn: string, bg: string, fg: string) => {
     g.fillStyle = fg
     g.textAlign = 'center'
     g.textBaseline = 'middle'
-    g.font = `${h * 0.46}px Galada, "Anek Bangla", sans-serif`
+    g.font = `${h * 0.46}px Galada, "Noto Sans Bengali", sans-serif`
     g.fillText(bn, w / 2, h / 2 + 4, w - 60)
   }
   const t = canvasTex(1024, 160, draw)

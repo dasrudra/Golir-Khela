@@ -4,7 +4,7 @@ import { hud } from '../game/hud'
 import { input } from '../game/input'
 import { clamp, dist2, ease, gauss, lerp, rnd } from '../game/maths'
 import type { Point, Vec3 } from '../game/maths'
-import { currentHero, nameOf } from '../game/roster'
+import { currentHero, nameOf, rivalLook } from '../game/roster'
 import { finishMatch } from '../game/result'
 import { buzz, sound } from '../game/sound'
 import { num, t } from '../game/text'
@@ -332,12 +332,20 @@ const start = (cfg: MatchConfig) => {
   showStreet(spot.street)
   const L = r.lvl,
     demo = !!cfg.demo
+  // Difficulty sets the overall strength; the player's own skills give it a style.
+  const own = (skill = 3) => (skill - 3) * 0.3
+  const rivalStats = {
+    power: 2 + L * 3 + own(r.power),
+    speed: 2 + L * 2.6 + own(r.speed),
+    control: 2 + L * 3 + own(r.control),
+  }
   running = true
   g = {
     cfg,
     score: [0, 0],
     to: cfg.points,
-    cap: cfg.points === 21 ? 30 : cfg.points === 11 ? 15 : cfg.points + 4,
+    // Two clear points are needed to win, up to this score.
+    cap: cfg.points === 21 ? 30 : cfg.points === 15 ? 21 : 15,
     server: 0,
     phase: 'serve',
     t: 0,
@@ -359,7 +367,7 @@ const start = (cfg: MatchConfig) => {
     auto: demo,
     players: [
       new Player(1, hero.look, hero, demo ? 0.7 : null),
-      new Player(-1, r.look ?? hero.look, { power: 2 + L * 3, speed: 2 + L * 2.6, control: 2 + L * 3 }, demo ? 0.7 : L),
+      new Player(-1, rivalLook(r) ?? hero.look, rivalStats, demo ? 0.7 : L),
     ],
   }
   toServe(Math.random() < 0.5 ? 0 : 1)

@@ -18,7 +18,7 @@ const SPORT_IDS: SportId[] = ['badminton', 'cricket', 'football']
 
 /** Match choices for each sport. */
 const OPTIONS: Record<SportId, { key: keyof MatchOptions; label: TextKey; values: number[] }[]> = {
-  badminton: [{ key: 'points', label: 'fPoints', values: [7, 11, 21] }],
+  badminton: [{ key: 'points', label: 'fPoints', values: [11, 15, 21] }],
   cricket: [
     { key: 'overs', label: 'fOvers', values: [2, 6, 8, 10] },
     { key: 'squad', label: 'fSquad', values: [9, 10, 11] },
@@ -76,7 +76,7 @@ export const Home = (props: Props) => {
       <div className="glass home-panel m-auto w-full max-w-262 rounded-[22px]">
         <div className="home-title flex flex-col gap-1">
           <h1 className="title text-[clamp(46px,6.2vw,74px)] leading-[1.2] short:text-4xl">{t('title')}</h1>
-          <p className="text-[26px] leading-none font-bold text-gold max-md:text-[22px] short:text-lg">
+          <p className="text-[26px] leading-tight font-bold text-gold max-md:text-[22px] short:text-lg">
             {t('subtitle')}
           </p>
           <p className="text-[19px] text-[#ffc9a3] max-md:text-[17px] short:hidden">{t('tagline')}</p>
@@ -340,7 +340,7 @@ const PlayerCard = ({
         <RoundButton className={`${arrow} left-1.5`} label={t('prev')} icon="back" onClick={() => onTurn(-1)} />
         <RoundButton className={`${arrow} right-1.5`} label={t('nxt')} icon="next" onClick={() => onTurn(1)} />
       </div>
-      <b className="mt-2 text-xl leading-tight max-md:text-[17px]">{name}</b>
+      <b className="mt-2 text-xl leading-normal max-md:text-[17px]">{name}</b>
       <small className="mb-1 min-h-5 text-[15px] leading-tight font-medium text-[#ddd5c6] short:hidden">{note}</small>
       <div
         className={`grid grid-cols-[auto_1fr] items-center gap-x-2.25 gap-y-0.5 text-[15px] font-medium ${showOnShort ? '' : 'short:hidden'}`}

@@ -115,7 +115,7 @@ const RIVALS = {
   ]),
 }
 export const rivalsFor = (sport: SportId) => (sport === 'badminton' ? RIVALS.badminton : RIVALS.team)
-/** Luppu comes first; the others follow in badminton order. */
+/** Skill Dash Luppu comes first; the others follow in badminton order. */
 const SHUTTLERS = [...BADMINTON].sort((a, b) => Number(b === FIELD[0]) - Number(a === FIELD[0]))
 export const heroesFor = (sport: SportId) => (sport === 'badminton' ? SHUTTLERS : FIELD)
 export const currentHero = (sport: SportId) => heroesFor(sport).find((h) => h.id === save.hero) ?? FIELD[0]

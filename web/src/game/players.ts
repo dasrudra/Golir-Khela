@@ -4,8 +4,8 @@ import type { Hero } from './types'
 const PLAYERS: Hero[] = [
   {
     id: 'shuvo',
-    bn: 'লুপ্পু',
-    en: 'Luppu',
+    bn: 'স্কিল দাশ লুপ্পু',
+    en: 'Skill Dash Luppu',
     tagBn: 'সব পারে',
     tagEn: 'All-rounder',
     power: 3,

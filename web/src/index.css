@@ -2,8 +2,8 @@
 
 /* Design tokens: Tailwind turns these into classes such as bg-chili and font-title. */
 @theme {
-  --font-sans: 'Anek Bangla', system-ui, sans-serif;
-  --font-title: Galada, 'Anek Bangla', cursive;
+  --font-sans: 'Noto Sans Bengali', system-ui, sans-serif;
+  --font-title: Galada, 'Noto Sans Bengali', cursive;
   --color-night: #11151c;
   --color-deep: #11151c;
   --color-teal: #12716c;
@@ -216,6 +216,102 @@
       inset 0 1px 0 #ffffff2e,
       0 0 70px #ffa84a2e,
       0 24px 60px #000b;
+  }
+  .badge {
+    border: 1px solid #f3e9d238;
+    background: #ffb45a1f;
+    box-shadow: 0 0 18px #ff9a3a33;
+  }
+  .segments {
+    background: #0b0e14b8;
+    box-shadow: inset 0 0 0 1px #f3e9d224;
+  }
+  .segments button[aria-pressed='true'] {
+    background: linear-gradient(#fffaf0, #ecdfc4);
+    color: var(--color-ink);
+    box-shadow: 0 2px 8px #0008;
+  }
+  .key-box {
+    height: 40px;
+    flex-shrink: 0;
+    cursor: pointer;
+    border-radius: 11px;
+    background: #0b0e14b8;
+    box-shadow: inset 0 0 0 1px #f3e9d238;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .key-box:hover {
+    background: #3a3f4c;
+  }
+  .key-box.waiting {
+    background: #f7c94826;
+    box-shadow: inset 0 0 0 2px var(--color-gold);
+    color: var(--color-gold);
+    font-size: 14px;
+  }
+  .face:hover {
+    background: #3a3f4c;
+  }
+  .face[aria-pressed='true'] {
+    border-color: var(--color-gold);
+    box-shadow:
+      inset 0 0 0 1px var(--color-gold),
+      0 0 20px #f7c94855;
+  }
+  /* The difficulty slider: green to red, with a big round handle for thumbs. */
+  .slider {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 32px;
+    cursor: grab;
+    background: transparent;
+    touch-action: pan-y;
+  }
+  .slider:active {
+    cursor: grabbing;
+  }
+  .slider:disabled {
+    cursor: default;
+    filter: grayscale(0.8) brightness(0.6);
+  }
+  .slider:focus-visible {
+    outline: 3px solid var(--color-gold);
+    border-radius: 12px;
+  }
+  .slider::-webkit-slider-runnable-track {
+    height: 10px;
+    border-radius: 99px;
+    background:
+      linear-gradient(90deg, #0000 var(--at), #11151cc7 var(--at)),
+      linear-gradient(90deg, #37c777, #f7c948 50%, #e8304f);
+    box-shadow: inset 0 0 0 1px #ffe6c240;
+  }
+  .slider::-moz-range-track {
+    height: 10px;
+    border-radius: 99px;
+    background:
+      linear-gradient(90deg, #0000 var(--at), #11151cc7 var(--at)),
+      linear-gradient(90deg, #37c777, #f7c948 50%, #e8304f);
+  }
+  .slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 24px;
+    height: 24px;
+    margin-top: -7px;
+    border: 3px solid #fffaf0;
+    border-radius: 50%;
+    background: #e23a2e;
+    box-shadow: 0 2px 8px #000a;
+  }
+  .slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: 3px solid #fffaf0;
+    border-radius: 50%;
+    background: #e23a2e;
+    box-shadow: 0 2px 8px #000a;
   }
   .scoreboard {
     background: linear-gradient(#1b2029c9, #11151cdb);

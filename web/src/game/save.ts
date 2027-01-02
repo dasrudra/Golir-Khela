@@ -43,6 +43,9 @@ try {
   // Storage may be blocked or damaged: play on with the defaults.
 }
 
+// Matches to 7 points are gone, so move an old choice to 11.
+if (save.cfg.points < 11) save.cfg.points = 11
+
 export const store = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(save))

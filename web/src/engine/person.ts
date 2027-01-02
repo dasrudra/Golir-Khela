@@ -26,7 +26,7 @@ const numMat = (n: number) =>
         transparent: true,
         depthWrite: false,
         map: canvasTex(128, 128, (g) => {
-          g.font = '700 104px "Anek Bangla", sans-serif'
+          g.font = '700 104px "Noto Sans Bengali", sans-serif'
           g.textAlign = 'center'
           g.textBaseline = 'middle'
           g.lineWidth = 12
